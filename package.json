@@ -24,7 +24,7 @@
     "@stellar/stellar-sdk": "^16.1.0"
   },
   "devDependencies": {
-    "@vitest/coverage-v8": "5.1.1",
+    "@vitest/coverage-v8": "5.1.2",
     "concurrently": "^10.0.7",
     "patch-package": "^8.0.1",
     "prettier": "^3.10.1"
