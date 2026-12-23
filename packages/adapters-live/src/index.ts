@@ -12,6 +12,7 @@ import {
 	ETHERFUSE_SANDBOX_BASE_URL,
 	EtherfuseAdapter,
 } from "./etherfuse.ts"
+import { ZyntaAdapter } from "./zynta.ts"
 import type { FetchLike } from "./http.ts"
 
 export {
@@ -42,6 +43,7 @@ export {
 	type RipioOptions,
 	type RipioQuote,
 } from "./ripio.ts"
+export { ZyntaAdapter, ZYNTA_BASE_URL, type ZyntaOptions } from "./zynta.ts"
 export {
 	JupiterClient,
 	JupiterError,
@@ -155,6 +157,21 @@ export function createLiveProviders(
 					solanaRail: value(env, "DUE_SOLANA_RAIL"),
 					purposeCode: value(env, "DUE_PURPOSE_CODE"),
 					liveApproved: env.FP_DUE_LIVE_APPROVED === "1",
+					fetch: opts.fetch,
+				}),
+			)
+		} else if (row.implementation === "zynta") {
+			const apiKey = value(env, "ZYNTA_SECRET_KEY")
+			if (!apiKey || !value(env, "ZYNTA_PUBLIC_KEY")) {
+				skipped.push(row.id)
+				continue
+			}
+			providers.set(
+				row.id,
+				new ZyntaAdapter(row, {
+					apiKey,
+					baseUrl: value(env, "ZYNTA_BASE_URL"),
+					liveApproved: env.FP_ZYNTA_LIVE_APPROVED === "1",
 					fetch: opts.fetch,
 				}),
 			)
