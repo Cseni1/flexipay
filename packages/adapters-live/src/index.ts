@@ -6,6 +6,7 @@ import {
 	DUE_SANDBOX_BASE_URL,
 	DueAdapter,
 } from "./due.ts"
+import { RipioAdapter } from "./ripio.ts"
 import type { FetchLike } from "./http.ts"
 
 export {
@@ -21,6 +22,15 @@ export {
 	DUE_SANDBOX_BASE_URL,
 	type DueOptions,
 } from "./due.ts"
+export {
+	RipioAdapter,
+	RIPIO_PRODUCTION_BASE_URL,
+	RIPIO_SANDBOX_BASE_URL,
+	type RipioFee,
+	type RipioFundingInstructions,
+	type RipioOptions,
+	type RipioQuote,
+} from "./ripio.ts"
 export {
 	JupiterClient,
 	JupiterError,
@@ -134,6 +144,26 @@ export function createLiveProviders(
 					solanaRail: value(env, "DUE_SOLANA_RAIL"),
 					purposeCode: value(env, "DUE_PURPOSE_CODE"),
 					liveApproved: env.FP_DUE_LIVE_APPROVED === "1",
+					fetch: opts.fetch,
+				}),
+			)
+		} else if (row.implementation === "ripio") {
+			const clientId = value(env, "RIPIO_CLIENT_ID")
+			const clientSecret = value(env, "RIPIO_CLIENT_SECRET")
+			if (!clientId || !clientSecret) {
+				skipped.push(row.id)
+				continue
+			}
+			providers.set(
+				row.id,
+				new RipioAdapter(row, {
+					clientId,
+					clientSecret,
+					baseUrl: value(env, "RIPIO_BASE_URL"),
+					chain: value(env, "RIPIO_CHAIN"),
+					sandboxCustomerId: value(env, "RIPIO_SANDBOX_CUSTOMER_ID") ?? null,
+					refundAddress: value(env, "RIPIO_REFUND_ADDRESS"),
+					liveApproved: env.FP_RIPIO_LIVE_APPROVED === "1",
 					fetch: opts.fetch,
 				}),
 			)
