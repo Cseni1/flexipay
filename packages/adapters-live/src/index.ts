@@ -7,8 +7,19 @@ import {
 	DueAdapter,
 } from "./due.ts"
 import { RipioAdapter } from "./ripio.ts"
+import {
+	ETHERFUSE_PRODUCTION_BASE_URL,
+	ETHERFUSE_SANDBOX_BASE_URL,
+	EtherfuseAdapter,
+} from "./etherfuse.ts"
 import type { FetchLike } from "./http.ts"
 
+export {
+	EtherfuseAdapter,
+	ETHERFUSE_PRODUCTION_BASE_URL,
+	ETHERFUSE_SANDBOX_BASE_URL,
+	type EtherfuseOptions,
+} from "./etherfuse.ts"
 export {
 	BlindPayAdapter,
 	type BlindPayOptions,
@@ -144,6 +155,29 @@ export function createLiveProviders(
 					solanaRail: value(env, "DUE_SOLANA_RAIL"),
 					purposeCode: value(env, "DUE_PURPOSE_CODE"),
 					liveApproved: env.FP_DUE_LIVE_APPROVED === "1",
+					fetch: opts.fetch,
+				}),
+			)
+		} else if (row.implementation === "etherfuse") {
+			// Production key wins; production is refused at call time without written approval.
+			const liveKey = value(env, "ETHERFUSE_API_KEY")
+			const apiKey = liveKey ?? value(env, "ETHERFUSE_SANDBOX_API_KEY")
+			if (!apiKey) {
+				skipped.push(row.id)
+				continue
+			}
+			providers.set(
+				row.id,
+				new EtherfuseAdapter(row, {
+					apiKey,
+					baseUrl:
+						value(env, "ETHERFUSE_BASE_URL") ??
+						(liveKey
+							? ETHERFUSE_PRODUCTION_BASE_URL
+							: ETHERFUSE_SANDBOX_BASE_URL),
+					senderWallet: value(env, "ETHERFUSE_SENDER_WALLET"),
+					quoteBankAccountId: value(env, "ETHERFUSE_QUOTE_BANK_ACCOUNT_ID"),
+					liveApproved: env.FP_ETHERFUSE_LIVE_APPROVED === "1",
 					fetch: opts.fetch,
 				}),
 			)

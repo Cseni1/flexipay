@@ -76,7 +76,7 @@ export const ProviderSchema = z
      * only when its keys are set; its fee, spread and rate come from the partner's own quote, so
      * this row's fee and fxSpreadBps are not used.
      */
-    implementation: z.enum(["sim", "blindpay", "tazapay", "due", "ripio"]).optional(),
+    implementation: z.enum(["sim", "blindpay", "tazapay", "due", "ripio", "etherfuse"]).optional(),
   })
   .strict();
 export type Provider = z.infer<typeof ProviderSchema>;
