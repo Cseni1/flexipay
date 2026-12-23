@@ -38,6 +38,7 @@ function labelFor(row: Provider | undefined, id: string): string {
   if (row?.implementation === "blindpay") return "BlindPay";
   if (row?.implementation === "tazapay") return "Tazapay";
   if (row?.implementation === "due") return "Due";
+  if (row?.implementation === "etherfuse") return "Etherfuse";
   return id;
 }
 
