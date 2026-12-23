@@ -499,6 +499,37 @@
       "simulated": true,
       "placeholder": false,
       "implementation": "due"
+    },
+    {
+      "id": "etherfuse_sandbox",
+      "kind": "bank",
+      "countries": [
+        "MX"
+      ],
+      "currencies": [
+        "USDC",
+        "MXN"
+      ],
+      "endpointTypes": [
+        "bank_account"
+      ],
+      "legKinds": [
+        "convert",
+        "payout"
+      ],
+      "fee": {
+        "fixed": {
+          "amount": "0",
+          "currency": "USDC"
+        },
+        "bps": 0
+      },
+      "fxSpreadBps": 0,
+      "estimatedTimeSeconds": 600,
+      "limits": null,
+      "simulated": true,
+      "placeholder": false,
+      "implementation": "etherfuse"
     }
   ],
   "settlementRails": [
