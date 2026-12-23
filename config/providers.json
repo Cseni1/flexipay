@@ -499,6 +499,39 @@
       "simulated": true,
       "placeholder": false,
       "implementation": "due"
+    },
+    {
+      "id": "zynta_sandbox",
+      "kind": "bank",
+      "countries": [
+        "NG",
+        "KE"
+      ],
+      "currencies": [
+        "USDC",
+        "NGN",
+        "KES"
+      ],
+      "endpointTypes": [
+        "bank_account"
+      ],
+      "legKinds": [
+        "convert",
+        "payout"
+      ],
+      "fee": {
+        "fixed": {
+          "amount": "0",
+          "currency": "USDC"
+        },
+        "bps": 0
+      },
+      "fxSpreadBps": 0,
+      "estimatedTimeSeconds": 3600,
+      "limits": null,
+      "simulated": true,
+      "placeholder": false,
+      "implementation": "zynta"
     }
   ],
   "settlementRails": [
