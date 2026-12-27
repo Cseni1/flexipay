@@ -40,7 +40,7 @@ jobs:
         run: npm run validate:config
       - name: Typecheck every workspace
         run: |
-          for ws in packages/domain packages/adapters-sim packages/adapters-live packages/adapter-solana packages/adapter-stellar packages/web-lib apps/api apps/web; do
+          for ws in packages/domain packages/adapters-sim packages/adapters-live packages/adapter-solana packages/bridge-cctp packages/adapter-stellar packages/web-lib apps/api apps/web; do
             echo "::group::tsc $ws"; npx tsc --noEmit -p "$ws"; echo "::endgroup::"
           done
       - run: npm run lint
@@ -52,6 +52,7 @@ jobs:
           run packages/adapters-sim 90
           run packages/adapters-live 85
           run packages/adapter-solana 98
+          run packages/bridge-cctp 95
           run packages/adapter-stellar 80
           run apps/web 55
       - name: API tests (embedded Postgres) with coverage floor
