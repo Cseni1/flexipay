@@ -5,8 +5,13 @@ import {
 	SolanaConfirmPendingResponseSchema,
 	SolanaConfirmRequestSchema,
 	SolanaConfirmResponseSchema,
+	SolanaTransactionRequestSchema,
+	SolanaTransactionResponseSchema,
 	SolanaTransferIntentSchema,
+	isDepositOrderProvider,
+	type EndpointRef,
 } from "@flexipay/domain";
+import type { Prisma } from "../generated/prisma/client.ts";
 import type { OrchestratorAdapters } from "../orchestrator/types.ts";
 import {
 	solanaAssetConfig,
@@ -29,7 +34,18 @@ import {
 	ReusedSolanaSignatureError,
 } from "../orchestrator/solana-claim.ts";
 import { fundAndRun } from "../orchestrator/run.ts";
-import { defineRoute, type RouteDef } from "../routes.ts";
+import { defineRoute, type Ctx, type RouteDef } from "../routes.ts";
+import { quoteFromRow } from "../serialize.ts";
+import {
+	isPartnerDeposit,
+	partnerDepositExpiresAt,
+	partnerDepositMarker,
+} from "../solana/partner-deposit.ts";
+import {
+	buildUnsignedTransfer,
+	feeTransfer,
+	isSplitSettlement,
+} from "../solana/split.ts";
 import {
 	explorerUrlForSignature,
 	getSolanaRuntimeConfig,
@@ -200,7 +216,7 @@ function assertDirectConfirmReady(payment: {
 }
 
 function intentAmountFromSettle(
-	settle: PaymentLegRow,
+	settle: { amountInValue: string },
 	asset: SolanaAssetConfig,
 ): string {
 	const floored = floorMinorForSolanaMint(
@@ -209,6 +225,208 @@ function intentAmountFromSettle(
 		asset.decimals,
 	);
 	return solanaTransferAmountMinor(floored, asset.decimals).toString();
+}
+
+type PlanPayment = Prisma.PaymentGetPayload<{
+	include: { quote: true; claimLink: true; legs: true };
+}>;
+
+type TransferPlan = {
+	asset: SolanaAssetConfig;
+	/** Principal in mint minor units; the fee is on top. */
+	amount: bigint;
+	recipient?: string;
+	fee?: { owner: string; amountMinor: bigint };
+	partnerDeposit: boolean;
+	reference: string;
+	intentAt: Date;
+};
+
+/**
+ * Who the sender's wallet pays, for every Solana path. `payer` is given only when building the
+ * transaction; a partner-deposit route then opens the partner's order with that refund wallet.
+ */
+async function transferPlan(
+	ctx: Ctx,
+	payment: PlanPayment,
+	cfg: ReturnType<typeof getSolanaRuntimeConfig>,
+	payer?: string,
+): Promise<TransferPlan> {
+	const legs = payment.legs;
+	const settle = legs.find((l) => l.kind === "settle");
+	const flexiPayFee = () => quoteFromRow(payment.quote).fees.flexiPayFee;
+
+	if (isDirectSolanaSettleWaiting({ delivery: payment.delivery, legs })) {
+		assertSettleWaiting(settle);
+		const split = isSplitSettlement();
+		const treasury = split ? undefined : solanaSettleTreasury();
+		const assetCode = assetForSolanaSettleRail(settle!.rail);
+		if (!assetCode) {
+			throw new ApiError(
+				409,
+				"invalid_state",
+				"Settle leg is not a Solana settlement rail",
+			);
+		}
+		const asset = assetForCode(cfg, assetCode);
+		const { reference, intentAt } = await ensureDirectSolanaIntentBinding(
+			ctx.db,
+			payment.id,
+		);
+		if (!isSolanaAddress(reference)) {
+			throw new ApiError(
+				500,
+				"internal_error",
+				"Stored Solana Pay reference is not a valid address",
+			);
+		}
+		const base = { asset, reference, intentAt };
+		if (!split) {
+			return {
+				...base,
+				amount: BigInt(intentAmountFromSettle(settle!, asset)),
+				recipient: treasury,
+				partnerDeposit: false,
+			};
+		}
+		// The partner gets the settle amount without the fee; the fee goes to the fee wallet.
+		const amount = BigInt(
+			intentAmountFromSettle(
+				{ ...settle!, amountInValue: settle!.amountOutValue },
+				asset,
+			),
+		);
+		return {
+			...base,
+			amount,
+			fee: feeTransfer(flexiPayFee(), asset),
+			recipient: await partnerDepositAddress(ctx, payment, asset, amount, payer),
+			partnerDeposit: true,
+		};
+	}
+
+	if (!payment.claimLink || payment.claimLink.status !== "accepted") {
+		throw new ApiError(
+			409,
+			"invalid_state",
+			"Receiver must accept a Solana destination on the claim before the sender pays",
+		);
+	}
+	const destination = await loadSolanaClaimDestination(ctx.db, payment.id);
+	if (
+		!destination ||
+		!isSolanaAddress(destination.address) ||
+		!isSolanaAddress(destination.reference)
+	) {
+		throw new ApiError(
+			409,
+			"invalid_state",
+			"No Solana destination is bound to this payment",
+		);
+	}
+	assertSettleWaiting(settle);
+	const intentAt = await ensureSolanaIntentIssuedAt(ctx.db, payment.id);
+	const asset = assetForCode(cfg, payment.quote.receiveCurrency);
+	return {
+		asset,
+		amount: solanaTransferAmountMinor(
+			BigInt(payment.quote.expectedReceive),
+			asset.decimals,
+		),
+		recipient: destination.address,
+		fee: feeTransfer(flexiPayFee(), asset),
+		partnerDeposit: false,
+		reference: destination.reference,
+		intentAt,
+	};
+}
+
+/**
+ * The partner's deposit address for this payment, opening the order on first use. The order ref
+ * is stored on the payout leg, so the normal status polling follows it after settlement.
+ */
+async function partnerDepositAddress(
+	ctx: Ctx,
+	payment: PlanPayment,
+	asset: SolanaAssetConfig,
+	amountMinor: bigint,
+	payer?: string,
+): Promise<string | undefined> {
+	const settle = payment.legs.find((l) => l.kind === "settle")!;
+	const payout = payment.legs.find((l) => l.kind === "payout");
+	const provider = payout && ctx.runtime?.getProvider(payout.providerId);
+	if (!payout || !isDepositOrderProvider(provider)) {
+		throw new ApiError(
+			409,
+			"partner_deposit_unavailable",
+			"This payout partner has no deposit address, and FlexiPay does not hold client money",
+		);
+	}
+	if (isPartnerDeposit(settle)) {
+		if (payer && payer !== payment.solanaPayer) {
+			throw new ApiError(
+				409,
+				"wallet_mismatch",
+				"This payment's refund wallet is another wallet; pay from it or create a new payment",
+			);
+		}
+		// Only refuse to build a new transaction; one already sent can still be confirmed.
+		if (payer && partnerDepositExpiresAt(settle) <= ctx.runtime!.now().getTime()) {
+			throw new ApiError(
+				409,
+				"deposit_expired",
+				"The partner's deposit address expired; create a new payment",
+			);
+		}
+		return payment.solanaSettleDestination!;
+	}
+	if (!payer) return undefined;
+	const endpoint = payment.endpointId
+		? await ctx.db.endpoint.findFirst({
+				where: { id: payment.endpointId, organizationId: payment.organizationId },
+				include: { recipient: true },
+			})
+		: null;
+	const order = await provider.createDepositOrder({
+		paymentId: payment.id,
+		legId: payout.id,
+		asset: asset.asset,
+		mint: asset.mint,
+		amountMinor,
+		refundAddress: payer,
+		outCurrency: payout.amountOutCurrency,
+		endpoint: endpoint
+			? {
+					endpointId: endpoint.id,
+					type: endpoint.type as EndpointRef["type"],
+					country: endpoint.country ?? "",
+					currency: endpoint.currency,
+					details: (endpoint.details ?? {}) as Record<string, string>,
+					recipientName: endpoint.recipient?.name,
+					recipientKind: endpoint.recipient?.kind as EndpointRef["recipientKind"],
+				}
+			: undefined,
+	});
+	if (!isSolanaAddress(order.depositAddress)) {
+		throw new ApiError(502, "provider_error", "Partner returned an invalid deposit address");
+	}
+	// First writer wins: two concurrent requests must never hand out two addresses.
+	const claimed = await ctx.db.leg.updateMany({
+		where: { id: settle.id, fundVaultId: null },
+		data: { fundVaultId: partnerDepositMarker(order.expiresAtMs) },
+	});
+	if (claimed.count !== 1) {
+		throw new ApiError(409, "state_conflict", "Deposit order already created; retry");
+	}
+	await ctx.db.payment.update({
+		where: { id: payment.id },
+		data: { solanaSettleDestination: order.depositAddress, solanaPayer: payer },
+	});
+	await ctx.db.leg.update({
+		where: { id: payout.id },
+		data: { externalRef: order.externalRef },
+	});
+	return order.depositAddress;
 }
 
 export const solanaRoutes: RouteDef<any, any>[] = [
@@ -256,97 +474,75 @@ export const solanaRoutes: RouteDef<any, any>[] = [
 			const settle = legs.find((l) => l.kind === "settle");
 			const cfg = getSolanaRuntimeConfig();
 
-			const direct = isDirectSolanaSettleWaiting({
-				delivery: payment.delivery,
-				legs,
-			});
-			if (direct) {
-				assertSettleWaiting(settle);
-				const treasury = solanaSettleTreasury();
-				const assetCode = assetForSolanaSettleRail(settle!.rail);
-				if (!assetCode) {
-					throw new ApiError(
-						409,
-						"invalid_state",
-						"Settle leg is not a Solana settlement rail",
-					);
-				}
-				const asset = assetForCode(cfg, assetCode);
-				const { reference, intentAt } = await ensureDirectSolanaIntentBinding(
-					ctx.db,
-					payment.id,
-				);
-				if (!isSolanaAddress(reference)) {
-					throw new ApiError(
-						500,
-						"internal_error",
-						"Stored Solana Pay reference is not a valid address",
-					);
-				}
-				const amount = intentAmountFromSettle(settle!, asset);
-				return {
-					paymentId: payment.id,
-					cluster: cfg.cluster,
-					asset: asset.asset,
-					mint: asset.mint,
-					decimals: asset.decimals,
-					usdcMint: asset.mint,
-					usdcDecimals: asset.decimals,
-					amount,
-					recipient: treasury,
-					reference,
-					intentIssuedAt: intentAt.toISOString(),
-					label:
-						asset.asset === "USDC"
-							? cfg.label
-							: cfg.label.replace("USDC", asset.asset),
-					explorerTxUrlTemplate: cfg.explorerTxUrlTemplate,
-				};
-			}
-
-			if (!payment.claimLink || payment.claimLink.status !== "accepted") {
-				throw new ApiError(
-					409,
-					"invalid_state",
-					"Receiver must accept a Solana destination on the claim before the sender pays",
-				);
-			}
-			const destination = await loadSolanaClaimDestination(ctx.db, payment.id);
-			if (
-				!destination ||
-				!isSolanaAddress(destination.address) ||
-				!isSolanaAddress(destination.reference)
-			) {
-				throw new ApiError(
-					409,
-					"invalid_state",
-					"No Solana destination is bound to this payment",
-				);
-			}
-			assertSettleWaiting(settle);
-			const intentAt = await ensureSolanaIntentIssuedAt(ctx.db, payment.id);
-			const asset = assetForCode(cfg, payment.quote.receiveCurrency);
-			const amount = solanaTransferAmountMinor(
-				BigInt(payment.quote.expectedReceive),
-				asset.decimals,
-			).toString();
+			const plan = await transferPlan(ctx, payment, cfg);
 			return {
 				paymentId: payment.id,
 				cluster: cfg.cluster,
-				asset: asset.asset,
-				mint: asset.mint,
-				decimals: asset.decimals,
-				usdcMint: asset.mint,
-				usdcDecimals: asset.decimals,
-				amount,
-				recipient: destination.address,
-				reference: destination.reference,
-				intentIssuedAt: intentAt.toISOString(),
+				asset: plan.asset.asset,
+				mint: plan.asset.mint,
+				decimals: plan.asset.decimals,
+				usdcMint: plan.asset.mint,
+				usdcDecimals: plan.asset.decimals,
+				amount: plan.amount.toString(),
+				...(plan.recipient ? { recipient: plan.recipient } : {}),
+				...(plan.fee
+					? { feeWallet: plan.fee.owner, feeAmount: plan.fee.amountMinor.toString() }
+					: {}),
+				...(plan.fee || plan.partnerDeposit ? { buildOnServer: true } : {}),
+				...(plan.partnerDeposit ? { partnerDeposit: true } : {}),
+				reference: plan.reference,
+				intentIssuedAt: plan.intentAt.toISOString(),
 				label:
-					asset.asset === "USDC"
+					plan.asset.asset === "USDC"
 						? cfg.label
-						: cfg.label.replace("USDC", asset.asset),
+						: cfg.label.replace("USDC", plan.asset.asset),
 				explorerTxUrlTemplate: cfg.explorerTxUrlTemplate,
+			};
+		},
+	}),
+	defineRoute({
+		method: "post",
+		path: "/v1/payments/{id}/solana/transaction",
+		summary:
+			"Unsigned transaction for the sender's wallet: payment plus FlexiPay fee, atomically",
+		auth: "customer",
+		body: SolanaTransactionRequestSchema,
+		success: { status: 200, schema: SolanaTransactionResponseSchema },
+		handler: async (ctx, { params, body }) => {
+			if (!ctx.org) throw new ApiError(401, "unauthorized", "API key required");
+			if (!isSolanaAddress(body.payer)) {
+				throw new ApiError(400, "validation_error", "payer is not a Solana address");
+			}
+			const payment = await ctx.db.payment.findFirst({
+				where: { id: params.id!, organizationId: ctx.org.id },
+				include: { quote: true, claimLink: true, legs: true },
+			});
+			if (!payment) throw new ApiError(404, "not_found", "Payment not found");
+			if (payment.status !== "processing") {
+				throw new ApiError(409, "invalid_state", `Payment is ${payment.status}`);
+			}
+			const cfg = getSolanaRuntimeConfig();
+			const plan = await transferPlan(ctx, payment, cfg, body.payer);
+			const recipient = plan.recipient!;
+			const built = await buildUnsignedTransfer({
+				payer: body.payer,
+				recipientOwner: recipient,
+				mint: plan.asset.mint,
+				decimals: plan.asset.decimals,
+				amountMinor: plan.amount,
+				reference: plan.reference,
+				fee: plan.fee,
+			});
+			return {
+				...built,
+				mint: plan.asset.mint,
+				decimals: plan.asset.decimals,
+				amount: plan.amount.toString(),
+				recipient,
+				...(plan.fee
+					? { feeWallet: plan.fee.owner, feeAmount: plan.fee.amountMinor.toString() }
+					: {}),
+				reference: plan.reference,
 			};
 		},
 	}),
@@ -409,18 +605,16 @@ export const solanaRoutes: RouteDef<any, any>[] = [
 					delivery: payment.delivery,
 					legs,
 				});
-				const treasury = solanaSettleTreasury();
-				const assetCode = assetForSolanaSettleRail(settle!.rail);
-				if (!assetCode) {
+				const plan = await transferPlan(ctx, payment, cfg);
+				const { asset, amount: amountMinor } = plan;
+				const destination = plan.recipient;
+				if (!destination) {
 					throw new ApiError(
 						409,
 						"invalid_state",
-						"Settle leg is not a Solana settlement rail",
+						"No partner deposit address yet; request the transaction first",
 					);
 				}
-				const asset = assetForCode(cfg, assetCode);
-				const binding = await ensureDirectSolanaIntentBinding(ctx.db, payment.id);
-				const amountMinor = BigInt(intentAmountFromSettle(settle!, asset));
 
 				const reused = await ctx.db.leg.findFirst({
 					where: {
@@ -440,11 +634,12 @@ export const solanaRoutes: RouteDef<any, any>[] = [
 				const verified = await verifyPaymentTransfer({
 					signature: body.signature,
 					mint: asset.mint,
-					recipientOwner: treasury,
+					recipientOwner: destination,
 					amountMinor,
 					usdcDecimals: asset.decimals,
-					reference: binding.reference,
-					notBeforeUnix: Math.floor(binding.intentAt.getTime() / 1000),
+					reference: plan.reference,
+					notBeforeUnix: Math.floor(plan.intentAt.getTime() / 1000),
+					fee: plan.fee,
 				});
 
 				if (!verified.ok && verified.reason === "not_found") {
@@ -469,7 +664,7 @@ export const solanaRoutes: RouteDef<any, any>[] = [
 				try {
 					await completeSolanaTransferSettle(ctx.db, payment.id, {
 						signature: body.signature,
-						destination: treasury,
+						destination,
 						payer: verified.payer,
 						mint: asset.mint,
 						amountMinor: verified.amountMinor,
@@ -562,6 +757,7 @@ export const solanaRoutes: RouteDef<any, any>[] = [
 				usdcDecimals: asset.decimals,
 				reference: destination.reference,
 				notBeforeUnix: Math.floor(intentAt.getTime() / 1000),
+				fee: feeTransfer(quoteFromRow(payment.quote).fees.flexiPayFee, asset),
 			});
 
 			if (!verified.ok && verified.reason === "not_found") {

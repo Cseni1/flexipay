@@ -8,6 +8,9 @@ import {
 } from "@flexipay/adapter-solana";
 import {
 	CreatePaymentRequestBodySchema,
+	SolanaPayTransactionMetaSchema,
+	SolanaPayTransactionRequestSchema,
+	SolanaPayTransactionResponseSchema,
 	PaymentRequestSchema,
 	convertMoney,
 	money,
@@ -15,6 +18,8 @@ import {
 } from "@flexipay/domain";
 import type { Ctx } from "../routes.ts";
 import { defineRoute, type RouteDef } from "../routes.ts";
+import { quoteFromRow } from "../serialize.ts";
+import { buildUnsignedTransfer, feeTransfer } from "../solana/split.ts";
 import { ApiError } from "../errors.ts";
 import { newId } from "../ids.ts";
 import {
@@ -87,7 +92,7 @@ type LoadedRequest = {
 		status: string;
 		reference: string | null;
 		createdAt: Date;
-		quote: { amountValue: string };
+		quote: Parameters<typeof quoteFromRow>[0];
 		legs: Array<{ kind: string; releaseTxRef: string | null }>;
 	};
 	destination: { address: string; reference: string; intentAt: Date | null };
@@ -129,7 +134,11 @@ function view(
 		amount: money(domainMinor, "TGBP"),
 		merchantWallet: destination.address,
 		reference: destination.reference,
-		solanaPayUrl: buildSolanaPayUrl({
+		// A transfer-request QR carries one transfer only; with a fee the wallet asks us for the
+		// whole transaction instead (Solana Pay transaction request).
+		solanaPayUrl: tillFee(loaded, asset)
+			? `solana:${encodeURIComponent(transactionRequestUrl(payment.id))}`
+			: buildSolanaPayUrl({
 			merchantWallet: destination.address,
 			amountMinor: mintMinor(domainMinor, asset.decimals),
 			decimals: asset.decimals,
@@ -149,6 +158,22 @@ function view(
 			: null,
 		payer,
 	};
+}
+
+function tillFee(loaded: LoadedRequest, asset: SolanaAssetConfig) {
+	return feeTransfer(quoteFromRow(loaded.payment.quote).fees.flexiPayFee, asset);
+}
+
+function transactionRequestUrl(id: string): string {
+	const base = (process.env.FP_API_URL ?? "").replace(/\/$/, "");
+	if (!base) {
+		throw new ApiError(
+			409,
+			"invalid_state",
+			"FP_API_URL is required for till payments when a fee wallet is set",
+		);
+	}
+	return `${base}/v1/solana/pay/${encodeURIComponent(id)}`;
 }
 
 async function payerFromOnchainEvent(
@@ -338,6 +363,7 @@ export const paymentRequestRoutes: RouteDef<any, any>[] = [
 					usdcDecimals: asset.decimals,
 					reference: destination.reference,
 					notBeforeUnix: Math.floor(intentAt.getTime() / 1000),
+					fee: tillFee(loaded, asset),
 				});
 				if (!verified.ok && verified.reason === "rpc_error") {
 					throw new ApiError(502, "rpc_error", verified.message);
@@ -373,6 +399,61 @@ export const paymentRequestRoutes: RouteDef<any, any>[] = [
 				);
 			}
 			return view(loaded, asset, "waiting", null, cfg.explorerTxUrlTemplate);
+		},
+	}),
+	// Public by design (Solana Pay): any wallet that scans the QR asks for the transaction. It
+	// returns only an unsigned transfer to the merchant, and the payment id is unguessable.
+	defineRoute({
+		method: "get",
+		path: "/v1/solana/pay/{id}",
+		summary: "Solana Pay transaction request: label and icon for the wallet",
+		auth: "none",
+		success: { status: 200, schema: SolanaPayTransactionMetaSchema },
+		handler: async () => ({
+			label: "FlexiPay",
+			icon: "https://getflexipay.app/favicon.svg",
+		}),
+	}),
+	defineRoute({
+		method: "post",
+		path: "/v1/solana/pay/{id}",
+		summary: "Solana Pay transaction request: unsigned till payment plus FlexiPay fee",
+		auth: "none",
+		body: SolanaPayTransactionRequestSchema,
+		success: { status: 200, schema: SolanaPayTransactionResponseSchema },
+		handler: async (ctx, { params, body }) => {
+			if (!isSolanaAddress(body.account)) {
+				throw new ApiError(400, "validation_error", "account is not a Solana address");
+			}
+			const row = await ctx.db.payment.findUnique({
+				where: { id: params.id! },
+				select: { organizationId: true },
+			});
+			if (!row) throw new ApiError(404, "not_found", "Payment request not found");
+			const loaded = await loadRequest(ctx, row.organizationId, params.id!);
+			const { payment, destination } = loaded;
+			const expiresAt = payment.createdAt.getTime() + PAYMENT_REQUEST_LIFETIME_MS;
+			if (
+				payment.status !== "processing" ||
+				(ctx.runtime?.now() ?? new Date()).getTime() >= expiresAt
+			) {
+				throw new ApiError(409, "invalid_state", "This payment request is closed");
+			}
+			const asset = tgbpAsset();
+			const domainMinor = BigInt(payment.quote.amountValue);
+			const built = await buildUnsignedTransfer({
+				payer: body.account,
+				recipientOwner: destination.address,
+				mint: asset.mint,
+				decimals: asset.decimals,
+				amountMinor: mintMinor(domainMinor, asset.decimals),
+				reference: destination.reference,
+				fee: tillFee(loaded, asset),
+			});
+			return {
+				transaction: built.transaction,
+				message: `Pay ${poundsText(domainMinor / 100_000n)} plus the FlexiPay fee`,
+			};
 		},
 	}),
 ];

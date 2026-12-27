@@ -52,3 +52,16 @@ export const PaymentRequestSchema = z
 	.strict();
 
 export type PaymentRequest = z.infer<typeof PaymentRequestSchema>;
+
+/** Solana Pay transaction request (https://docs.solanapay.com/spec#transaction-request). */
+export const SolanaPayTransactionMetaSchema = z
+	.object({ label: z.string().min(1), icon: z.string().url() })
+	.strict();
+
+export const SolanaPayTransactionRequestSchema = z
+	.object({ account: SolanaAddressSchema })
+	.strict();
+
+export const SolanaPayTransactionResponseSchema = z
+	.object({ transaction: z.string().min(1), message: z.string().min(1) })
+	.strict();

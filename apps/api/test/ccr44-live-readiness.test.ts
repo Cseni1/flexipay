@@ -70,6 +70,7 @@ describe("CCR-44 live-mode readiness", { timeout: 60_000 }, () => {
 			assertLiveMoneyStartup({
 				FP_SOLANA_CLUSTER: "mainnet-beta",
 				FP_LIVE_MONEY: "1",
+				FP_FEE_WALLET: "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
 				...LIMITS,
 			}),
 		);

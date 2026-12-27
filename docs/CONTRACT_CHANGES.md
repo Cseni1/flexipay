@@ -967,3 +967,9 @@ generated from the route table.
 - Built only when `RIPIO_CLIENT_ID` and `RIPIO_CLIENT_SECRET` are set; production refused unless `FP_RIPIO_LIVE_APPROVED=1`.
 - Not listed in any corridor yet, so routing is unchanged.
 - Open: USDC bridge from Solana to Base, travel-rule declaration (MXN, BRL), per-recipient Ripio customer and KYC, persisting the order's funding details.
+
+## CCR-54: non-custodial Solana settlement (proposed, 27 Dec 2026)
+
+- `FP_FEE_WALLET`; new `POST /v1/payments/{id}/solana/transaction`; public `GET/POST /v1/solana/pay/{id}`; intent adds `feeWallet`, `feeAmount`, `buildOnServer`, `partnerDeposit`, and `recipient` may be absent; optional `DepositOrderProvider` adapter interface.
+- Mainnet refuses the treasury and FlexiPay-funded partner payouts. Design and open items: `docs/NON_CUSTODIAL.md`.
+

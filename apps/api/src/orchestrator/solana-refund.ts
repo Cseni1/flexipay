@@ -10,6 +10,7 @@ import {
 	sendPreparedTreasuryRefund,
 	treasuryRefundSigner,
 } from "../solana/treasury-refund.ts";
+import { isPartnerDeposit } from "../solana/partner-deposit.ts";
 import { emitPaymentEvent, transitionLeg, transitionPayment } from "./persist.ts";
 import type { OrchestratorAdapters } from "./types.ts";
 
@@ -36,6 +37,7 @@ const sleep = (ms: number) =>
 export async function refundSolanaSettleIfOwed(
 	db: Db,
 	paymentId: string,
+	adapters?: OrchestratorAdapters,
 ): Promise<SolanaRefundResult> {
 	const payment = await db.payment.findUniqueOrThrow({
 		where: { id: paymentId },
@@ -54,6 +56,19 @@ export async function refundSolanaSettleIfOwed(
 	// A claim-link Solana transfer went to the recipient, not the settle treasury. Only a direct
 	// treasury settlement has FlexiPay funds to return.
 	if (payment.delivery !== "direct") return { required: false };
+	// The sender paid the partner's deposit address: only the partner can return it. FlexiPay
+	// signs nothing and reports `refunded` only when the partner says the money is back.
+	if (isPartnerDeposit(settle)) {
+		const payout = payment.legs.find((leg) => leg.kind === "payout");
+		const provider = payout && adapters?.getProvider(payout.providerId);
+		if (!payout?.externalRef || !provider) {
+			return { required: true, status: "pending" };
+		}
+		const state = await provider.status(payout.externalRef);
+		const returned =
+			state.status === "failed" && state.error?.code === "returned_to_wallet";
+		return { required: true, status: returned ? "confirmed" : "pending" };
+	}
 	// A succeeded treasury settle without its evidence is an inconsistent row. Never fall through
 	// to the legacy path, which would mark the payment refunded without moving any money.
 	if (!settle.releaseTxRef) {
@@ -271,7 +286,9 @@ export async function reverseAndCompleteSolanaRefund(
 		return { status: payment.status as PaymentStatus };
 	}
 
-	const reversible = [...payment.legs]
+	// A partner-deposit return undoes the whole order; there is nothing to reverse leg by leg.
+	const partnerDeposit = payment.legs.some(isPartnerDeposit);
+	const reversible = [...(partnerDeposit ? [] : payment.legs)]
 		.filter(
 			(leg) =>
 				(leg.kind === "collect" || leg.kind === "convert") &&
@@ -321,7 +338,7 @@ export async function resumeSolanaRefund(
 	if (payment.status !== "refunding") {
 		return { status: payment.status as PaymentStatus };
 	}
-	const refund = await refundSolanaSettleIfOwed(db, paymentId);
+	const refund = await refundSolanaSettleIfOwed(db, paymentId, adapters);
 	if (!refund.required || refund.status !== "confirmed") {
 		return { status: "refunding" };
 	}

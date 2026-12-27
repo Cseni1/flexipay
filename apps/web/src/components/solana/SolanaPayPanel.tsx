@@ -21,6 +21,7 @@ import {
 	confirmSolanaTransfer,
 	getSolanaConfig,
 	getSolanaIntent,
+	getSolanaTransaction,
 	type SolanaConfirmOk,
 	type SolanaIntent,
 } from "../../api/solanaClient"
@@ -56,6 +57,7 @@ import {
 	accountSupportsCluster,
 	Connection,
 	signAndSendSolanaTransaction,
+	Transaction,
 	walletSupportsCluster,
 	type ConnectedSolanaWallet,
 } from "../../solana/walletStandard"
@@ -318,9 +320,16 @@ export function SolanaPayPanel({
 		if (balances.solLamports < MIN_SOL_LAMPORTS_FOR_FEES) {
 			throw new Error("no devnet SOL for network fees")
 		}
-		const needed = BigInt(intent.amount)
+		const needed = BigInt(intent.amount) + BigInt(intent.feeAmount || "0")
 		if (balances.usdcMinor < needed) {
 			throw new Error(`insufficient ${settlement.asset}`)
+		}
+		// With a FlexiPay fee or a partner deposit address the API builds the transaction.
+		if (intent.buildOnServer) {
+			const built = await getSolanaTransaction(paymentId, payer)
+			return {
+				transaction: Transaction.from(Buffer.from(built.transaction, "base64")),
+			}
 		}
 		return buildUsdcTransferTransaction({
 			connection,
@@ -449,10 +458,14 @@ export function SolanaPayPanel({
 						</Notice>
 						<div className="solana-intent-grid">
 							<StaticField
-								label={recipientFieldLabel}
+								label={
+									intent.partnerDeposit
+										? "Partner deposit address"
+										: recipientFieldLabel
+								}
 								value={
 									<span data-testid="solana-pay-recipient">
-										{intent.recipient}
+										{intent.recipient || "Shown in your wallet"}
 									</span>
 								}
 							/>
@@ -462,6 +475,20 @@ export function SolanaPayPanel({
 									<span data-testid="solana-pay-amount">{displayAmount}</span>
 								}
 							/>
+							{intent.feeAmount ? (
+								<StaticField
+									label={`FlexiPay fee (${label})`}
+									value={
+										<span data-testid="solana-pay-fee">
+											{formatAssetAmount(
+												settlement.asset,
+												intent.feeAmount,
+												settlement.decimals,
+											)}
+										</span>
+									}
+								/>
+							) : null}
 							<StaticField label="Asset" value={label} />
 							<StaticField label="Mint" value={settlement.mint || "—"} />
 						</div>

@@ -7,6 +7,7 @@ export {
 	flexipayUsdcToSolanaMinor,
 } from "./amount.ts";
 export {
+	ataFor,
 	buildUsdcTransferTransaction,
 	getSolAndUsdcBalances,
 	type BuildUsdcTransferInput,
