@@ -8,6 +8,7 @@ const PROVIDER_LABELS: Readonly<Record<string, string>> = {
 	blindpay_sandbox: "BlindPay",
 	tazapay_sandbox: "Tazapay",
 	due_sandbox: "Due",
+	ripio_sandbox: "Ripio",
 	sim_bank_br_pix: "Pix (simulated)",
 	sim_fx: "FX (simulated)",
 	solana_usdc: "Solana USDC",
