@@ -7,6 +7,8 @@ import {
 	type PlannedLeg,
 } from "@flexipay/domain";
 import { z } from "zod";
+import { assertEndpointAllowed, captureTravelRule, withPaymentLimits } from "../compliance/index.ts";
+import { sendAmountOfStoredQuote } from "../live/limits.ts";
 import type { Db } from "../db.ts";
 import { newId, sha256Hex } from "../ids.ts";
 import { emitPaymentEvent } from "./persist.ts";
@@ -87,6 +89,7 @@ export async function createPaymentFromQuote(
 		) {
 			throw new Error("endpoint does not match the quote destination");
 		}
+		await assertEndpointAllowed(db, endpoint, "payment_create", input.organizationId);
 		endpointId = endpoint.id;
 	}
 
@@ -105,7 +108,7 @@ export async function createPaymentFromQuote(
 	}
 
 	const paymentId = newId("pay");
-	await db.payment.create({
+	const insert = () => db.payment.create({
 		data: {
 			id: paymentId,
 			organizationId: input.organizationId,
@@ -137,6 +140,8 @@ export async function createPaymentFromQuote(
 			},
 		},
 	});
+	await withPaymentLimits(db, input.organizationId, () => sendAmountOfStoredQuote(quote), input.now, insert);
+	await captureTravelRule(db, paymentId);
 
 	await db.auditRow.create({
 		data: {

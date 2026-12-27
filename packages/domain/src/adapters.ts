@@ -75,7 +75,31 @@ export interface LegQuote {
   simulated: boolean;
 }
 
+/**
+ * Travel-rule data for a payout. Holds unmasked account details: server-side only, never log it.
+ * `missing` names the fields FlexiPay does not have.
+ */
+export interface TravelRuleData {
+  originator: {
+    name: string;
+    kind: string;
+    country?: string;
+    address?: { line1: string; city: string; postalCode: string };
+    account: { type: string; currency: string; walletAddress?: string };
+  };
+  beneficiary: {
+    name: string;
+    kind: string;
+    country?: string;
+    address?: { line1: string; city?: string; postalCode?: string };
+    account?: { type: string; currency: string; details: Record<string, string> };
+  };
+  missing: string[];
+}
+
 export interface LegExecution extends LegQuoteRequest {
+  /** Set on payout legs, for partners whose API accepts originator and beneficiary data. */
+  travelRule?: TravelRuleData;
   paymentId: string;
   legId: string;
   /** 1 for the first try; a retry on the same provider increments it. */

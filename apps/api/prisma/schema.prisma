@@ -519,3 +519,53 @@ model Membership {
 
   @@index([organizationId])
 }
+
+// Compliance controls (tGBP go-live): sanctions cache, audit log, travel rule.
+
+/// Sanctioned crypto addresses, normalised (EVM lower-case, everything else exact).
+model SanctionedAddress {
+  source  String // ofac_sdn | uk_sanctions_list
+  address String
+
+  @@id([source, address])
+  @@index([address])
+}
+
+model SanctionsListState {
+  source    String   @id
+  fetchedAt DateTime
+  count     Int
+}
+
+/// Audit log of compliance decisions; severity "alert" rows are the admin alert feed.
+model ComplianceEvent {
+  id             String   @id
+  kind           String
+  severity       String // info | alert
+  organizationId String?
+  paymentId      String?
+  details        Json
+  createdAt      DateTime @default(now())
+
+  @@index([severity, createdAt])
+  @@index([organizationId, kind, createdAt])
+}
+
+/// Originator and beneficiary data carried with a payment.
+model TravelRuleRecord {
+  paymentId String   @id
+  data      Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// Sender identity and address supplied by the customer for the travel rule.
+model OriginatorProfile {
+  organizationId String   @id
+  name           String
+  addressLine1   String
+  addressCity    String
+  postalCode     String
+  country        String
+  updatedAt      DateTime @updatedAt
+}

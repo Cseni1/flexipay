@@ -960,3 +960,16 @@ generated from the route table.
 - **Web:** public page `/proof` (no sign-in) shows the numbers for the incubator.
 - **Also:** payment tracker steps read "We got your money → Converting → Sent to their account → Delivered".
 - No migration. Route added to the public allowlist in `route-auth-matrix.test.ts` on purpose.
+
+## Compliance controls (27 Dec 2026): screening, limits, travel rule
+
+Promised to the tGBP partner before go-live (25 Jan 2027). Code: `apps/api/src/compliance/`.
+
+- **Screening:** OFAC SDN and UK Sanctions List crypto addresses, cached in Postgres, refreshed daily by the API (or `npm run sanctions:refresh`), optional Chainalysis. Runs on wallet link and before transfers. A hit is `422 sanctions_blocked`. With `FP_LIVE_MONEY=1` or `FP_SCREENING_STRICT=1`, a list missing or older than 7 days is `503 screening_unavailable`. New flows must call `assertWalletsAllowed()`.
+- **Incoming Solana transfers** are screened once seen on-chain: a sanctioned payer leaves the payment unsettled, with the funds frozen in the receiving wallet for manual handling (report to OFSI).
+- **Limits:** per payment, 24 h and 30 days per organisation (`FP_LIMIT_*_USD`), `422 limit_exceeded`.
+- **Alerts:** `ComplianceEvent` rows (also the audit log), Brevo email when `FP_COMPLIANCE_ALERT_EMAIL` is set.
+- **Domain:** `LegExecution.travelRule?: TravelRuleData` on payout legs. No current partner request has a field for it, so adapters do not send it yet. Stored in `TravelRuleRecord`.
+- **API:** `POST /v1/compliance/originator` (sender name and address), `GET /v1/ops/compliance` (operators only).
+- **Migration:** `20261227120000_compliance_controls` (additive). Apply it **before** deploying this code.
+- **Not covered:** Stellar passkey and anchor paths are not screened.

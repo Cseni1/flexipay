@@ -15,6 +15,7 @@ import {
 	transitionLeg,
 	transitionPayment,
 } from "./persist.ts";
+import { assertWalletsAllowed, captureTravelRule } from "../compliance/index.ts";
 
 /**
  * CCR-24 + Lane B: accept a Solana destination (USDC or, CCR-26, TGBP) without vault release.
@@ -52,6 +53,12 @@ export async function acceptSolanaClaimDestination(
 	if (settle.releaseTxRef) {
 		throw new Error("settle already has release evidence");
 	}
+
+	await assertWalletsAllowed(db, [opts.address], {
+		context: "solana_recipient_link",
+		organizationId: payment.organizationId,
+		paymentId,
+	});
 
 	// F9: leave no vault lock behind when settling on Solana instead.
 	if (settle.externalRef || settle.lockTxRef) {
@@ -265,6 +272,12 @@ export async function completeSolanaTransferSettle(
 	});
 	const settle = payment.legs.find((l) => l.kind === "settle");
 	if (!settle) throw new Error("settle leg missing");
+	// A hit leaves the payment unsettled: received funds stay frozen and nothing is paid onward.
+	await assertWalletsAllowed(db, [opts.payer, opts.destination], {
+		context: "solana_transfer",
+		organizationId: payment.organizationId,
+		paymentId,
+	});
 	const solanaRail = solanaRailForAsset(payment.quote.receiveCurrency) ?? "solana_usdc";
 
 	if (settle.releaseTxRef) {
@@ -293,6 +306,7 @@ export async function completeSolanaTransferSettle(
 			},
 		});
 		const after = await db.payment.findUniqueOrThrow({ where: { id: paymentId } });
+		await captureTravelRule(db, paymentId);
 		return { status: after.status as PaymentStatus };
 	}
 
@@ -392,6 +406,7 @@ export async function completeSolanaTransferSettle(
 	}
 
 	const after = await db.payment.findUniqueOrThrow({ where: { id: paymentId } });
+	await captureTravelRule(db, paymentId);
 	return { status: after.status as PaymentStatus };
 }
 

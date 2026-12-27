@@ -15,6 +15,12 @@ import {
 	type Money,
 	type PaymentStatus,
 } from "@flexipay/domain";
+import {
+	assertPaymentWalletsAllowed,
+	assertWalletsAllowed,
+	captureTravelRule,
+	notePayoutFailure,
+} from "../compliance/index.ts";
 import type { Db } from "../db.ts";
 import { newId } from "../ids.ts";
 import {
@@ -388,6 +394,10 @@ async function executeLeg(
 	adapters: OrchestratorAdapters,
 ): Promise<void> {
 	const payment = rt.payment;
+	// Before any state change: a sanctions hit leaves the payout pending.
+	if (leg.kind === "payout" && !leg.externalRef) {
+		await assertPaymentWalletsAllowed(db, payment.id, "partner_payout");
+	}
 	if (leg.status === "pending") {
 		await transitionLeg(db, payment.id, leg.id, "pending", "processing");
 	}
@@ -438,8 +448,13 @@ async function executeLeg(
 
 	const amountIn = moneyOf(leg.amountInValue, leg.amountInCurrency);
 	let started: Awaited<ReturnType<typeof provider.execute>>;
+	const travelRule =
+		leg.kind === "payout"
+			? await captureTravelRule(db, payment.id, payment.endpointId ?? rt.payoutEndpoint?.endpointId)
+			: undefined;
 	try {
 		started = await provider.execute({
+			...(travelRule ? { travelRule } : {}),
 			kind: leg.kind as LegKind,
 			amountIn,
 			outCurrency: leg.amountOutCurrency,
@@ -539,6 +554,10 @@ async function onProviderLegFailed(
 					attemptsOnProvider: leg.attempt,
 					untriedProviders: [],
 				});
+
+	if (leg.kind === "payout") {
+		await notePayoutFailure(db, payment.organizationId, payment.id, errorCode);
+	}
 
 	const attemptBefore = leg.attempt;
 	await emitPaymentEvent(db, payment.organizationId, payment.id, "leg.failed", {
@@ -1297,6 +1316,7 @@ async function releasePendingSettle(
 	const secretHex = await loadUnsealedSecret(db, paymentId, adapters);
 	const destination =
 		adapters.defaultClaimDestination ?? adapters.vaultPayer;
+	await assertWalletsAllowed(db, [destination], { context: "vault_release", paymentId });
 	const released = await adapters.settlement.release({
 		payoutId: settle.externalRef,
 		secretHex,
@@ -1356,6 +1376,12 @@ export async function completeClaimSettle(
 		throw new Error("claim secret mismatch");
 	}
 
+	await assertWalletsAllowed(db, [opts.destination], {
+		context: "claim_release",
+		organizationId: payment.organizationId,
+		paymentId,
+	});
+	await captureTravelRule(db, paymentId);
 	const released = await adapters.settlement.release({
 		payoutId: settle.externalRef,
 		secretHex: sealedSecret,

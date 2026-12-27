@@ -9,6 +9,8 @@ import type { Db } from "../db.ts";
 import { ApiError } from "../errors.ts";
 import { newId } from "../ids.ts";
 import { createPaymentFromQuote } from "../orchestrator/index.ts";
+import { assertPaymentLimits } from "../compliance/index.ts";
+import { sendAmountOfStoredQuote } from "../live/limits.ts";
 import { defineRoute, type RouteDef } from "../routes.ts";
 import { createQuoteForOrg } from "./quotes.ts";
 
@@ -135,6 +137,16 @@ export const batchRoutes: RouteDef<any, any>[] = [
 				}
 			}
 
+			// Limits for the batch as a whole, so it is not left half created.
+			const quotes = await ctx.db.quote.findMany({ where: { id: { in: quoteIds } } });
+			await assertPaymentLimits(
+				ctx.db,
+				ctx.config.fxRates,
+				org.id,
+				quotes.map(sendAmountOfStoredQuote),
+				ctx.runtime.now(),
+			);
+
 			// 3. One payment per row through the existing create-from-quote path.
 			const batchId = newId("bat");
 			await ctx.db.batch.create({ data: { id: batchId, organizationId: org.id } });
@@ -152,6 +164,7 @@ export const batchRoutes: RouteDef<any, any>[] = [
 						now: ctx.runtime.now(),
 					});
 				} catch (e) {
+					if (e instanceof ApiError) throw e;
 					const msg = e instanceof Error ? e.message : "create failed";
 					throw new ApiError(400, "bad_request", `rows[${index}]: ${msg}`);
 				}

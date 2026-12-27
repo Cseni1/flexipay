@@ -23,6 +23,11 @@ import {
 	submitSenderKyc,
 } from "../blindpay/onboarding.ts";
 import { ApiError } from "../errors.ts";
+import {
+	assertPaymentWalletsAllowed,
+	assertWalletsAllowed,
+	captureTravelRule,
+} from "../compliance/index.ts";
 import { fundAndRun } from "../orchestrator/index.ts";
 import { transitionLeg } from "../orchestrator/persist.ts";
 import type { OrchestratorAdapters } from "../orchestrator/types.ts";
@@ -122,6 +127,11 @@ async function prepareDelegation(
 	ownerAddress: string,
 ) {
 	const { payment, payout } = await loadSenderPayment(ctx, paymentId, orgId);
+	await assertWalletsAllowed(ctx.db, [ownerAddress], {
+		context: "blindpay_sender_wallet",
+		organizationId: orgId,
+		paymentId,
+	});
 	if (payout.externalRef) {
 		throw new ApiError(
 			409,
@@ -326,6 +336,8 @@ export const blindpayRoutes: RouteDef<any, any>[] = [
 					"A different delegation signature is already stored",
 				);
 			}
+			await assertPaymentWalletsAllowed(ctx.db, payment.id, "blindpay_payout");
+			await captureTravelRule(ctx.db, payment.id);
 			try {
 				const created = await blindPayAdapter(ctx).createSenderWalletPayout({
 					quoteId: payment.blindpayQuoteId,

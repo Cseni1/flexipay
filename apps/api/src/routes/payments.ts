@@ -25,6 +25,7 @@ const orgOf = (ctx: { org?: { id: string } }) => {
 };
 
 function mapCreateError(e: unknown): never {
+	if (e instanceof ApiError) throw e;
 	const msg = e instanceof Error ? e.message : "create failed";
 	if (/expired/i.test(msg)) throw new ApiError(422, "quote_expired", msg);
 	if (/duplicate externalId/i.test(msg)) {
@@ -170,6 +171,7 @@ export const paymentRoutes: RouteDef<any, any>[] = [
 					partnerProviderIds: new Set(ctx.runtime.liveProviderIds ?? []),
 				});
 			} catch (e) {
+				if (e instanceof ApiError) throw e;
 				const msg = e instanceof Error ? e.message : "fund failed";
 				// CCR-15: the drifted lock was failed and refunded; the payment is never paid.
 				if (e instanceof FeeDriftError) throw new ApiError(409, "fee_drift", msg);
