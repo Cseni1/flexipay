@@ -960,3 +960,10 @@ generated from the route table.
 - **Web:** public page `/proof` (no sign-in) shows the numbers for the incubator.
 - **Also:** payment tracker steps read "We got your money → Converting → Sent to their account → Delivered".
 - No migration. Route added to the public allowlist in `route-auth-matrix.test.ts` on purpose.
+
+## CCR-53 (builder, 23 Dec 2026): Ripio as a LatAm off-ramp partner (sandbox)
+
+- `providers[].implementation` also accepts `"ripio"`; new row `ripio_sandbox` (BR, MX, CO, AR; convert + payout from USDC).
+- Built only when `RIPIO_CLIENT_ID` and `RIPIO_CLIENT_SECRET` are set; production refused unless `FP_RIPIO_LIVE_APPROVED=1`.
+- Not listed in any corridor yet, so routing is unchanged.
+- Open: USDC bridge from Solana to Base, travel-rule declaration (MXN, BRL), per-recipient Ripio customer and KYC, persisting the order's funding details.

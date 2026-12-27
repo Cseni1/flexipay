@@ -30,6 +30,7 @@ const PARTNER_LABELS: Readonly<Record<string, string>> = {
   blindpay_sandbox: "BlindPay",
   tazapay_sandbox: "Tazapay",
   due_sandbox: "Due",
+  ripio_sandbox: "Ripio",
 };
 
 function labelFor(row: Provider | undefined, id: string): string {
@@ -38,6 +39,7 @@ function labelFor(row: Provider | undefined, id: string): string {
   if (row?.implementation === "blindpay") return "BlindPay";
   if (row?.implementation === "tazapay") return "Tazapay";
   if (row?.implementation === "due") return "Due";
+  if (row?.implementation === "ripio") return "Ripio";
   return id;
 }
 
