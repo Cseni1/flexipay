@@ -57,13 +57,13 @@ async function json(res: Response): Promise<any> {
 	}
 }
 
-function stubTazapay(api: Api): void {
+function stubPartner(api: Api): void {
 	const stub: ProviderAdapter = {
-		id: "tazapay_sandbox",
+		id: "due_sandbox",
 		capabilities: () => ({
-			providerId: "tazapay_sandbox",
-			countries: ["KE", "PH"],
-			currencies: ["KES", "PHP", "TGBP", "GBP"],
+			providerId: "due_sandbox",
+			countries: ["NG", "PH"],
+			currencies: ["NGN", "PHP", "TGBP", "GBP"],
 			endpointTypes: ["bank_account"],
 			legKinds: ["convert", "payout"],
 			limits: null,
@@ -72,9 +72,9 @@ function stubTazapay(api: Api): void {
 		quote: async (req) => {
 			const same = req.amountIn.currency === req.outCurrency;
 			return {
-				providerId: "tazapay_sandbox",
+				providerId: "due_sandbox",
 				amountIn: req.amountIn,
-				// 1:1 stub FX so post-settle TGBP → local (KES/PHP) quotes clear.
+				// 1:1 stub FX so post-settle TGBP → local (NGN/PHP) quotes clear.
 				amountOut: same
 					? req.amountIn
 					: { amount: req.amountIn.amount, currency: req.outCurrency },
@@ -85,7 +85,7 @@ function stubTazapay(api: Api): void {
 			};
 		},
 		execute: async (leg) => ({
-			externalRef: `tazapay-stub:${leg.kind}:${leg.legId}:${leg.attempt}`,
+			externalRef: `due-stub:${leg.kind}:${leg.legId}:${leg.attempt}`,
 		}),
 		status: async (externalRef) => ({
 			status: "succeeded" as const,
@@ -98,19 +98,19 @@ function stubTazapay(api: Api): void {
 	};
 	const original = api.runtime.getProvider.bind(api.runtime);
 	api.runtime.getProvider = (id) =>
-		id === "tazapay_sandbox" ? stub : original(id);
-	api.runtime.liveProviderIds = ["tazapay_sandbox"];
+		id === "due_sandbox" ? stub : original(id);
+	api.runtime.liveProviderIds = ["due_sandbox"];
 }
 
-/** Direct GB→KE bank payment funded into solana_settle_wait. */
+/** Direct GB→NG bank payment funded into solana_settle_wait. */
 async function fundedDirectKe(api: Api, key: string) {
 	const rcpRes = await fetch(`${api.base}/v1/recipients`, {
 		method: "POST",
 		headers: auth(key, { "idempotency-key": "d-rcp-" + Math.random() }),
 		body: JSON.stringify({
-			name: "Worker KE",
+			name: "Worker NG",
 			kind: "individual",
-			country: "KE",
+			country: "NG",
 		}),
 	});
 	const rcp = (await json(rcpRes)) as { id: string };
@@ -122,13 +122,13 @@ async function fundedDirectKe(api: Api, key: string) {
 		body: JSON.stringify({
 			recipientId: rcp.id,
 			type: "bank_account",
-			country: "KE",
-			currency: "KES",
+			country: "NG",
+			currency: "NGN",
 			network: null,
 			details: {
 				accountNumber: "1234567890",
 				bankName: "Equity Bank",
-				swiftCode: "EQBLKENA",
+				swiftCode: "GTBINGLA",
 			},
 			simulated: true,
 		}),
@@ -143,8 +143,8 @@ async function fundedDirectKe(api: Api, key: string) {
 			source: { type: "bank_account", currency: "GBP", country: "GB" },
 			destination: {
 				type: "bank_account",
-				currency: "KES",
-				country: "KE",
+				currency: "NGN",
+				country: "NG",
 				recipientKind: "individual",
 			},
 			amount: { side: "send", value: { amount: "10000", currency: "GBP" } },
@@ -193,7 +193,7 @@ describe("CCR-39 direct Solana settle to treasury", { timeout: 60_000 }, () => {
 		setEnv();
 		const api = await startTestServer();
 		try {
-			stubTazapay(api);
+			stubPartner(api);
 			const { key } = await api.newOrg("CCR39 Intent");
 			const { payment, settle } = await fundedDirectKe(api, key);
 
@@ -237,7 +237,7 @@ describe("CCR-39 direct Solana settle to treasury", { timeout: 60_000 }, () => {
 		setEnv({ treasury: false });
 		const api = await startTestServer();
 		try {
-			stubTazapay(api);
+			stubPartner(api);
 			const { key } = await api.newOrg("CCR39 No Treasury");
 			const { payment } = await fundedDirectKe(api, key);
 			const intentRes = await fetch(
@@ -369,7 +369,7 @@ describe("CCR-39 direct Solana settle to treasury", { timeout: 60_000 }, () => {
 
 		const api = await startTestServer();
 		try {
-			stubTazapay(api);
+			stubPartner(api);
 			const { key } = await api.newOrg("CCR39 Confirm");
 			const { payment } = await fundedDirectKe(api, key);
 			const intent = await json(
@@ -467,7 +467,7 @@ describe("CCR-39 direct Solana settle to treasury", { timeout: 60_000 }, () => {
 
 		const api = await startTestServer();
 		try {
-			stubTazapay(api);
+			stubPartner(api);
 			const { key } = await api.newOrg("CCR39 Reuse");
 			const first = await fundedDirectKe(api, key);
 			await fetch(`${api.base}/v1/payments/${first.payment.id}/solana/intent`, {

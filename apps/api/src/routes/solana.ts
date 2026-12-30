@@ -24,6 +24,7 @@ import {
 	isSolanaAddress,
 } from "@flexipay/adapter-solana";
 import { ApiError } from "../errors.ts";
+import { assertNotHeld, assertWalletsAllowed } from "../compliance/index.ts";
 import {
 	completeSolanaTransferSettle,
 	DuplicateSolanaEvidenceError,
@@ -282,6 +283,11 @@ async function transferPlan(
 		}
 		const base = { asset, reference, intentAt };
 		if (!split) {
+			await assertWalletsAllowed(ctx.db, [treasury!], {
+				context: "solana_intent",
+				organizationId: ctx.org.id,
+				paymentId: payment.id,
+			});
 			return {
 				...base,
 				amount: BigInt(intentAmountFromSettle(settle!, asset)),
@@ -296,11 +302,17 @@ async function transferPlan(
 				asset,
 			),
 		);
+		const deposit = await partnerDepositAddress(ctx, payment, asset, amount, payer);
+		await assertWalletsAllowed(ctx.db, [deposit], {
+			context: "solana_intent",
+			organizationId: ctx.org.id,
+			paymentId: payment.id,
+		});
 		return {
 			...base,
 			amount,
 			fee: feeTransfer(flexiPayFee(), asset),
-			recipient: await partnerDepositAddress(ctx, payment, asset, amount, payer),
+			recipient: deposit,
 			partnerDeposit: true,
 		};
 	}
@@ -325,6 +337,11 @@ async function transferPlan(
 		);
 	}
 	assertSettleWaiting(settle);
+	await assertWalletsAllowed(ctx.db, [destination.address], {
+		context: "solana_intent",
+		organizationId: ctx.org.id,
+		paymentId: payment.id,
+	});
 	const intentAt = await ensureSolanaIntentIssuedAt(ctx.db, payment.id);
 	const asset = assetForCode(cfg, payment.quote.receiveCurrency);
 	return {
@@ -473,6 +490,8 @@ export const solanaRoutes: RouteDef<any, any>[] = [
 			const legs = payment.legs as PaymentLegRow[];
 			const settle = legs.find((l) => l.kind === "settle");
 			const cfg = getSolanaRuntimeConfig();
+			// No transfer instructions for a held payment.
+			if (payment.status === "processing") await assertNotHeld(ctx.db, payment.id);
 
 			const plan = await transferPlan(ctx, payment, cfg);
 			return {

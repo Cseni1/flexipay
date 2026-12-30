@@ -21,6 +21,7 @@ import { defineRoute, type RouteDef } from "../routes.ts";
 import { quoteFromRow } from "../serialize.ts";
 import { buildUnsignedTransfer, feeTransfer } from "../solana/split.ts";
 import { ApiError } from "../errors.ts";
+import { assertNotHeld } from "../compliance/index.ts";
 import { newId } from "../ids.ts";
 import {
 	createPaymentFromQuote,
@@ -263,6 +264,7 @@ export const paymentRequestRoutes: RouteDef<any, any>[] = [
 					now: runtime.now(),
 				});
 				paymentId = created.paymentId;
+				await assertNotHeld(ctx.db, paymentId);
 				await fundAndRun(ctx.db, paymentId, {
 					getProvider: runtime.getProvider,
 					settlement: runtime.settlement,

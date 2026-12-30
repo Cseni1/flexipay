@@ -7,6 +7,14 @@ import {
 	type PlannedLeg,
 } from "@flexipay/domain";
 import { z } from "zod";
+import {
+	assertCountriesAllowed,
+	assertEndpointAllowed,
+	captureTravelRule,
+	checkHold,
+	withPaymentLimits,
+} from "../compliance/index.ts";
+import { sendAmountOfStoredQuote } from "../live/limits.ts";
 import type { Db } from "../db.ts";
 import { newId, sha256Hex } from "../ids.ts";
 import { emitPaymentEvent } from "./persist.ts";
@@ -87,6 +95,7 @@ export async function createPaymentFromQuote(
 		) {
 			throw new Error("endpoint does not match the quote destination");
 		}
+		await assertEndpointAllowed(db, endpoint, "payment_create", input.organizationId);
 		endpointId = endpoint.id;
 	}
 
@@ -104,8 +113,13 @@ export async function createPaymentFromQuote(
 		}
 	}
 
+	await assertCountriesAllowed(db, input.organizationId, [
+		recipient.country,
+		(quote.destination as { country?: string }).country,
+	]);
+
 	const paymentId = newId("pay");
-	await db.payment.create({
+	const insert = () => db.payment.create({
 		data: {
 			id: paymentId,
 			organizationId: input.organizationId,
@@ -137,6 +151,8 @@ export async function createPaymentFromQuote(
 			},
 		},
 	});
+	await withPaymentLimits(db, input.organizationId, () => sendAmountOfStoredQuote(quote), input.now, insert);
+	await captureTravelRule(db, paymentId);
 
 	await db.auditRow.create({
 		data: {
@@ -150,6 +166,9 @@ export async function createPaymentFromQuote(
 		},
 	});
 	await emitPaymentEvent(db, input.organizationId, paymentId, "payment.created");
+
+	// A held payment is still created; it cannot be funded until the owner releases it.
+	await checkHold(db, paymentId);
 
 	let claimToken: string | undefined;
 	if (input.delivery === "claim_link") {

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { PublicKey } from "@solana/web3.js";
 import { isSolanaSettleRail, type PaymentStatus } from "@flexipay/domain";
+import { assertWalletsAllowed } from "../compliance/index.ts";
 import type { Db } from "../db.ts";
 import { newId } from "../ids.ts";
 import {
@@ -182,6 +183,12 @@ export async function refundSolanaSettleIfOwed(
 		if (!refund.signedTx) {
 			throw new Error("Solana refund signed transaction is missing");
 		}
+		// Throws into the catch below: the refund stays pending and nothing is sent.
+		await assertWalletsAllowed(db, [refund.payer, refund.treasury], {
+			context: "solana_refund",
+			organizationId: payment.organizationId,
+			paymentId,
+		});
 		try {
 			await sendPreparedTreasuryRefund(rpc, refund.signedTx);
 		} catch (cause) {

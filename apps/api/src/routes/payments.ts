@@ -6,6 +6,7 @@ import {
 	PaymentListResponseSchema,
 	PaymentSchema,
 } from "@flexipay/domain";
+import { assertNotHeld } from "../compliance/index.ts";
 import { ApiError } from "../errors.ts";
 import { livePaymentsPaused } from "../live/kill-switch.ts";
 import { assertIndividualSenderLimit, sendAmountOfStoredQuote } from "../live/limits.ts";
@@ -25,6 +26,7 @@ const orgOf = (ctx: { org?: { id: string } }) => {
 };
 
 function mapCreateError(e: unknown): never {
+	if (e instanceof ApiError) throw e;
 	const msg = e instanceof Error ? e.message : "create failed";
 	if (/expired/i.test(msg)) throw new ApiError(422, "quote_expired", msg);
 	if (/duplicate externalId/i.test(msg)) {
@@ -158,6 +160,7 @@ export const paymentRoutes: RouteDef<any, any>[] = [
 				where: { id: params.id, organizationId: org.id },
 			});
 			if (!payment) throw new ApiError(404, "not_found", "Payment not found");
+			if (payment.status === "awaiting_funding") await assertNotHeld(ctx.db, payment.id);
 			try {
 				await fundAndRun(ctx.db, payment.id, {
 					getProvider: ctx.runtime.getProvider,
@@ -170,6 +173,7 @@ export const paymentRoutes: RouteDef<any, any>[] = [
 					partnerProviderIds: new Set(ctx.runtime.liveProviderIds ?? []),
 				});
 			} catch (e) {
+				if (e instanceof ApiError) throw e;
 				const msg = e instanceof Error ? e.message : "fund failed";
 				// CCR-15: the drifted lock was failed and refunded; the payment is never paid.
 				if (e instanceof FeeDriftError) throw new ApiError(409, "fee_drift", msg);

@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test"
 import { openTechnicalDetails } from "./fixtures"
 
 // TASK 28: Demo Day pounds → abroad (GB→KE / GB→PH). Fixture coverage with
-// response shapes matching the live API (CCR-26 settle on solana_tgbp, Tazapay payout).
+// response shapes matching the live API (CCR-26 settle on solana_tgbp, Due payout).
 
 const TGBP_MINT = "TgbpDevMint1111111111111111111111111111111"
 const USDC_MINT = "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU"
@@ -29,9 +29,9 @@ const corridorsFor = (toCountry: "KE" | "PH", toCurrency: "KES" | "PHP") => ({
 			simulated: true,
 			legsAvailable: {
 				collect: ["sim_bank_gb_fps"],
-				convert: ["sim_fx_gbp_tgbp", "tazapay_sandbox"],
+				convert: ["sim_fx_gbp_tgbp", "due_sandbox"],
 				settle: ["solana_tgbp"],
-				payout: ["tazapay_sandbox"],
+				payout: ["due_sandbox"],
 			},
 		},
 	],
@@ -77,16 +77,16 @@ function gbpAbroadQuote(toCountry: "KE" | "PH", toCurrency: "KES" | "PHP") {
 			},
 			{
 				kind: "convert",
-				rail: "tazapay_sandbox",
-				providerId: "tazapay_sandbox",
+				rail: "due_sandbox",
+				providerId: "due_sandbox",
 				amountIn: { amount: "990000000", currency: "TGBP" },
 				amountOut: { amount: "990000000", currency: "TGBP" },
 				simulated: true,
 			},
 			{
 				kind: "payout",
-				rail: "tazapay_sandbox",
-				providerId: "tazapay_sandbox",
+				rail: "due_sandbox",
+				providerId: "due_sandbox",
 				amountIn: { amount: "990000000", currency: "TGBP" },
 				amountOut: {
 					amount: toCurrency === "KES" ? "1650000" : "720000",
@@ -114,12 +114,12 @@ function gbpAbroadQuote(toCountry: "KE" | "PH", toCurrency: "KES" | "PHP") {
 				},
 				{
 					kind: "convert",
-					rail: "tazapay_sandbox",
+					rail: "due_sandbox",
 					fee: { amount: "0", currency: "TGBP" },
 				},
 				{
 					kind: "payout",
-					rail: "tazapay_sandbox",
+					rail: "due_sandbox",
 					fee: { amount: "0", currency: "TGBP" },
 				},
 			],
@@ -153,7 +153,7 @@ const tgbpIntent = {
 	usdcDecimals: 6,
 	// 99.00 tGBP at 6 mint decimals (settle amountOut floored from domain 7dp).
 	amount: "99000000",
-	recipient: "TazapayTreasury111111111111111111111111111",
+	recipient: "DueTreasury111111111111111111111111111",
 	reference: "Reference11111111111111111111111111111",
 	intentIssuedAt: new Date().toISOString(),
 	label: "Solana TGBP (devnet)",
@@ -175,7 +175,7 @@ const solanaConfig = {
 	label: "Solana (devnet)",
 }
 
-type Phase = "awaiting_funding" | "solana_wait" | "tazapay_wait" | "paid"
+type Phase = "awaiting_funding" | "solana_wait" | "due_wait" | "paid"
 
 function paymentDetail(
 	phase: Phase,
@@ -197,7 +197,7 @@ function paymentDetail(
 	const payoutStatus =
 		phase === "paid"
 			? "succeeded"
-			: phase === "tazapay_wait"
+			: phase === "due_wait"
 				? "processing"
 				: "pending"
 	const paymentStatus =
@@ -263,19 +263,19 @@ function paymentDetail(
 			simulated: false,
 		},
 		{
-			id: "leg_tazapay_convert",
+			id: "leg_due_convert",
 			paymentId: PAYMENT_ID,
 			kind: "convert",
-			rail: "tazapay_sandbox",
-			providerId: "tazapay_sandbox",
+			rail: "due_sandbox",
+			providerId: "due_sandbox",
 			amountIn: { amount: "990000000", currency: "TGBP" },
 			amountOut: { amount: "990000000", currency: "TGBP" },
 			status:
-				phase === "paid" || phase === "tazapay_wait" ? "succeeded" : "pending",
+				phase === "paid" || phase === "due_wait" ? "succeeded" : "pending",
 			attempt: 1,
 			externalRef:
-				phase === "paid" || phase === "tazapay_wait"
-					? "tazapay-convert:GBP:leg_tazapay_convert:1"
+				phase === "paid" || phase === "due_wait"
+					? "due-convert:GBP:leg_due_convert:1"
 					: null,
 			lockTxRef: null,
 			releaseTxRef: null,
@@ -287,14 +287,13 @@ function paymentDetail(
 			id: "leg_payout",
 			paymentId: PAYMENT_ID,
 			kind: "payout",
-			rail: "tazapay_sandbox",
-			providerId: "tazapay_sandbox",
+			rail: "due_sandbox",
+			providerId: "due_sandbox",
 			amountIn: { amount: "990000000", currency: "TGBP" },
 			amountOut: receive,
 			status: payoutStatus,
 			attempt: 1,
-			externalRef:
-				phase === "tazapay_wait" || phase === "paid" ? "tazapay_po_1" : null,
+			externalRef: phase === "due_wait" || phase === "paid" ? "due_po_1" : null,
 			lockTxRef: null,
 			releaseTxRef: null,
 			error: null,
@@ -334,7 +333,7 @@ function paymentDetail(
 			},
 		)
 	}
-	if (phase === "tazapay_wait" || phase === "paid") {
+	if (phase === "due_wait" || phase === "paid") {
 		events.push({
 			id: "evt_settle_ok",
 			type: "leg.succeeded",
@@ -477,8 +476,8 @@ async function mockPoundsAbroadFlow(
 		new RegExp(`/v1/payments/${PAYMENT_ID}/solana/confirm$`),
 		async (route) => {
 			if (route.request().method() !== "POST") return route.fallback()
-			// CCR-39: confirm may return processing while Tazapay still runs.
-			state.phase = "tazapay_wait"
+			// CCR-39: confirm may return processing while Due still runs.
+			state.phase = "due_wait"
 			await route.fulfill({
 				json: {
 					paymentId: PAYMENT_ID,
@@ -543,7 +542,7 @@ async function confirmAndReachPaid(page: Page, state: { phase: Phase }) {
 
 	await expect(page.getByTestId("leg-waiting-payout")).toBeVisible()
 	await expect(page.getByTestId("leg-waiting-payout")).toHaveText(
-		"Waiting for Tazapay",
+		"Waiting for Due",
 	)
 
 	state.phase = "paid"
@@ -553,7 +552,7 @@ async function confirmAndReachPaid(page: Page, state: { phase: Phase }) {
 }
 
 test.describe("TASK 28 pounds to the world", () => {
-	test("GB→KE bank: quote, create, fund → Solana tGBP panel → Tazapay → paid", async ({
+	test("GB→KE bank: quote, create, fund → Solana tGBP panel → Due → paid", async ({
 		page,
 	}) => {
 		const state = await mockPoundsAbroadFlow(page, "KE", "KES")
@@ -561,7 +560,7 @@ test.describe("TASK 28 pounds to the world", () => {
 		await confirmAndReachPaid(page, state)
 	})
 
-	test("GB→PH bank: same Solana tGBP → Waiting for Tazapay → payment-paid-at", async ({
+	test("GB→PH bank: same Solana tGBP → Waiting for Due → payment-paid-at", async ({
 		page,
 	}) => {
 		const state = await mockPoundsAbroadFlow(page, "PH", "PHP")
@@ -589,7 +588,7 @@ test.describe("TASK 28 pounds to the world", () => {
 								collect: ["sim_bank_us_ach"],
 								convert: ["sim_fx"],
 								settle: ["stellar_usdc"],
-								payout: ["tazapay_sandbox"],
+								payout: ["due_sandbox"],
 							},
 						},
 					],

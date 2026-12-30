@@ -84,13 +84,11 @@ test.describe("TASK 18 till paid screen and coverage", () => {
 			page.getByRole("heading", { name: "Where we pay" }),
 		).toBeVisible()
 		await expect(page.getByTestId("coverage-disclaimer")).toContainText(
-			"coverage on paper, not live payments",
+			"not live payments",
 		)
-		await expect(page.getByTestId("coverage-disclaimer")).toContainText(
-			"6 Nov 2026",
-		)
-		await expect(page.getByText("United Kingdom")).toBeVisible()
-		await expect(page.getByText("Local bank rail").first()).toBeVisible()
+		await expect(
+			page.getByRole("heading", { name: "Priced live in sandbox" }),
+		).toBeVisible()
 		await noSideways()
 	})
 

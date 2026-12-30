@@ -48,7 +48,7 @@ describe("plainStep", () => {
 			"Changed into digital dollars",
 		)
 		assert.equal(
-			plainStep(leg("convert", "tazapay_sandbox", "PHP"), q),
+			plainStep(leg("convert", "due_sandbox", "PHP"), q),
 			"Changed into PHP",
 		)
 		assert.equal(
@@ -60,8 +60,8 @@ describe("plainStep", () => {
 			"Moved on Stellar in seconds",
 		)
 		assert.equal(
-			plainStep(leg("payout", "tazapay_sandbox", "PHP"), q),
-			"Tazapay pays it into their bank",
+			plainStep(leg("payout", "due_sandbox", "PHP"), q),
+			"Due pays it into their bank",
 		)
 	})
 

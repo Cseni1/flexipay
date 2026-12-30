@@ -9,6 +9,7 @@ import { ApiError } from "../errors.ts";
 import { newId } from "../ids.ts";
 import { maskDetails } from "../mask.ts";
 import { defineRoute, type RouteDef } from "../routes.ts";
+import { assertEndpointAllowed } from "../compliance/index.ts";
 
 const orgOf = (ctx: { org?: { id: string } }) => {
 	if (!ctx.org) throw new ApiError(401, "unauthorized", "missing organization");
@@ -57,6 +58,7 @@ export const endpointRoutes: RouteDef<any, any>[] = [
 				where: { id: body.recipientId, organizationId: org.id },
 			});
 			if (!recipient) throw new ApiError(404, "not_found", "Recipient not found");
+			await assertEndpointAllowed(ctx.db, body, "endpoint_link", org.id);
 			const row = await ctx.db.endpoint.create({
 				data: {
 					id: newId("end"),

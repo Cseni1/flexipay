@@ -15,6 +15,14 @@ import {
 	type Money,
 	type PaymentStatus,
 } from "@flexipay/domain";
+import {
+	assertPaymentWalletsAllowed,
+	assertWalletsAllowed,
+	captureTravelRule,
+	isPaymentHeld,
+	assertNotHeld,
+	notePayoutFailure,
+} from "../compliance/index.ts";
 import type { Db } from "../db.ts";
 import { newId } from "../ids.ts";
 import {
@@ -200,9 +208,25 @@ async function loadRuntime(
 		quotedFlexiPayFee,
 		claimWaitSettle,
 		claimStatus: payment.claimLink?.status ?? null,
-		lockExpiresAt: payment.claimLink?.expiresAt ?? payment.quote.validUntil,
+		lockExpiresAt: await releasedLockExpiry(
+			db,
+			paymentId,
+			payment.claimLink?.expiresAt ?? payment.quote.validUntil,
+		),
 		payoutEndpoint,
 	};
+}
+
+/** A released hold may be older than the quote: the vault lock still needs time to run. */
+async function releasedLockExpiry(
+	db: Db,
+	paymentId: string,
+	expiresAt: Date,
+): Promise<Date> {
+	const hold = await db.complianceHold.findUnique({ where: { paymentId } });
+	if (hold?.status !== "released" || !hold.decidedAt) return expiresAt;
+	const min = hold.decidedAt.getTime() + 24 * 60 * 60 * 1000;
+	return expiresAt.getTime() >= min ? expiresAt : new Date(min);
 }
 
 export interface FundResult {
@@ -238,6 +262,11 @@ export async function fundAndRun(
 		payment.status !== "processing"
 	) {
 		throw new Error(`cannot fund payment in status ${payment.status}`);
+	}
+
+	// A held payment waits where it is: nothing is collected, locked or paid out.
+	if (await isPaymentHeld(db, paymentId)) {
+		return { paymentId, status: payment.status as PaymentStatus };
 	}
 
 	if (payment.status === "awaiting_funding") {
@@ -295,6 +324,7 @@ async function runPendingLegs(
 	for (;;) {
 		const rt = await loadRuntime(db, paymentId, claimEndpointId);
 		if (rt.payment.status !== "processing") return;
+		if (await isPaymentHeld(db, paymentId)) return;
 
 		const states = legStates(rt.legs);
 		if (isPaid(states)) {
@@ -389,6 +419,10 @@ async function executeLeg(
 	adapters: OrchestratorAdapters,
 ): Promise<void> {
 	const payment = rt.payment;
+	// Before any state change: a sanctions hit leaves the payout pending.
+	if (leg.kind === "payout" && !leg.externalRef) {
+		await assertPaymentWalletsAllowed(db, payment.id, "partner_payout");
+	}
 	if (leg.status === "pending") {
 		await transitionLeg(db, payment.id, leg.id, "pending", "processing");
 	}
@@ -439,8 +473,13 @@ async function executeLeg(
 
 	const amountIn = moneyOf(leg.amountInValue, leg.amountInCurrency);
 	let started: Awaited<ReturnType<typeof provider.execute>>;
+	const travelRule =
+		leg.kind === "payout"
+			? await captureTravelRule(db, payment.id, payment.endpointId ?? rt.payoutEndpoint?.endpointId)
+			: undefined;
 	try {
 		started = await provider.execute({
+			...(travelRule ? { travelRule } : {}),
 			kind: leg.kind as LegKind,
 			amountIn,
 			outCurrency: leg.amountOutCurrency,
@@ -469,7 +508,7 @@ async function executeLeg(
 		data: { externalRef },
 	});
 
-	// CCR-32: persist a partner-created id (Tazapay beneficiary) on the endpoint for reuse.
+	// CCR-32: persist a partner-created id (e.g. a bank account) on the endpoint for reuse.
 	if (
 		started.partnerRefs &&
 		leg.kind === "payout" &&
@@ -543,6 +582,10 @@ async function onProviderLegFailed(
 					attemptsOnProvider: leg.attempt,
 					untriedProviders: [],
 				});
+
+	if (leg.kind === "payout") {
+		await notePayoutFailure(db, payment.organizationId, payment.id, errorCode);
+	}
 
 	const attemptBefore = leg.attempt;
 	await emitPaymentEvent(db, payment.organizationId, payment.id, "leg.failed", {
@@ -1301,6 +1344,7 @@ async function releasePendingSettle(
 	const secretHex = await loadUnsealedSecret(db, paymentId, adapters);
 	const destination =
 		adapters.defaultClaimDestination ?? adapters.vaultPayer;
+	await assertWalletsAllowed(db, [destination], { context: "vault_release", paymentId });
 	const released = await adapters.settlement.release({
 		payoutId: settle.externalRef,
 		secretHex,
@@ -1360,6 +1404,13 @@ export async function completeClaimSettle(
 		throw new Error("claim secret mismatch");
 	}
 
+	await assertNotHeld(db, paymentId);
+	await assertWalletsAllowed(db, [opts.destination], {
+		context: "claim_release",
+		organizationId: payment.organizationId,
+		paymentId,
+	});
+	await captureTravelRule(db, paymentId);
 	const released = await adapters.settlement.release({
 		payoutId: settle.externalRef,
 		secretHex: sealedSecret,
@@ -1660,6 +1711,65 @@ async function handleLegFailure(
 		"refunding",
 		"refunded",
 	);
+}
+
+export class RefuseNotPossibleError extends Error {
+	constructor(message: string) {
+		super(message);
+		this.name = "RefuseNotPossibleError";
+	}
+}
+
+/**
+ * Ends a payment the owner refused: cancelled if nothing was funded, refunded if FlexiPay's
+ * flow holds the money (vault lock or settle treasury), failed if nothing moved.
+ */
+export async function refuseHeldPayment(
+	db: Db,
+	paymentId: string,
+	adapters: OrchestratorAdapters,
+): Promise<{ status: PaymentStatus }> {
+	const payment = await db.payment.findUniqueOrThrow({
+		where: { id: paymentId },
+		include: { legs: true },
+	});
+	if (payment.status === "awaiting_funding" || payment.status === "funded") {
+		return cancelPayment(db, paymentId);
+	}
+	if (payment.status !== "processing") {
+		throw new RefuseNotPossibleError(`payment is already ${payment.status}`);
+	}
+	if (payment.legs.some((l) => l.kind === "payout" && l.externalRef)) {
+		throw new RefuseNotPossibleError("the payout is already with the partner");
+	}
+	const settle = payment.legs.find((l) => l.kind === "settle");
+	const move = (from: PaymentStatus, to: PaymentStatus) =>
+		transitionPayment(db, paymentId, payment.organizationId, from, to, "compliance_refused");
+
+	const inTreasury =
+		settle &&
+		isSolanaSettleRail(settle.rail) &&
+		settle.status === "succeeded" &&
+		payment.delivery === "direct";
+	if (inTreasury) {
+		await move("processing", "refunding");
+		// The provider poller retries until the refund is confirmed on-chain.
+		await resumeSolanaRefund(db, paymentId, adapters);
+	} else if (settle?.externalRef && !settle.releaseTxRef) {
+		const refunded = await adapters.settlement.refund(settle.externalRef);
+		await db.leg.update({
+			where: { id: settle.id },
+			data: { releaseTxRef: refunded.txRef },
+		});
+		await move("processing", "refunding");
+		await move("refunding", "refunded");
+	} else if (!settle?.releaseTxRef) {
+		await move("processing", "failed");
+	} else {
+		throw new RefuseNotPossibleError("the money has already been sent");
+	}
+	const after = await db.payment.findUniqueOrThrow({ where: { id: paymentId } });
+	return { status: after.status as PaymentStatus };
 }
 
 export async function cancelPayment(

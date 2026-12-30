@@ -30,7 +30,7 @@ Last updated: 7 Nov 2026 (security section 4 added).
 | 2.1 | Error monitoring: **Sentry** | 🙋 | Founder (account) | Code ready (API `src/monitoring.ts`, web `src/monitoring.ts`): off until `SENTRY_DSN` (Render) / `VITE_SENTRY_DSN` (Vercel) are set; request bodies and headers are never sent. Founder configures later: guide G2. |
 | 2.2 | Uptime monitoring: **UptimeRobot** (free) | 🙋 | Founder | Guide G3. |
 | 2.3 | Keep the API awake so the partner poller runs (Render free plan sleeps) | ✅ | Integrator | `.github/workflows/keep-awake.yml` pings `/healthz` every 10 minutes; partner webhooks (2.4) will become the main signal. |
-| 2.4 | **Partner webhooks** (Tazapay, BlindPay) instead of polling only | ⏳ | Builder (Freebuff) | Faster status updates; poller stays as a safety net. |
+| 2.4 | **Partner webhooks** (BlindPay) instead of polling only | ⏳ | Builder (Freebuff) | Faster status updates; poller stays as a safety net. |
 | 2.5 | Durable background jobs: **pg-boss** (on our Postgres) | ⏳ | Builder | Jobs survive restarts and redeploys. |
 | 2.6 | Bank detail checks: **ibantools** (IBAN/BIC format) | ✅ | Integrator | `POST /v1/endpoints` refuses a malformed IBAN or SWIFT/BIC with a message naming the field (domain `api/endpoints.ts`). Web form shows the API message. |
 | 2.7 | Public API docs: **Scalar** from `openapi.json` | ✅ | Integrator | `https://flexipay-api.onrender.com/docs` (reference) and `/openapi.json` (spec), public, no key. |
@@ -68,7 +68,7 @@ retries, refunds), quotes and fees, the Stellar payout vault.
 | 4.8 | Dead secrets: Crossmint keys on Render | ✅ | Removed from Render after #187. The Crossmint account was declined; nothing to revoke. |
 | 4.9 | Secret scanning + push protection on GitHub | 🙋 | Guide G5 (gitleaks already runs in CI). |
 | 4.10 | Branch protection: require CI | 🙋 | Guide G1. |
-| 4.11 | Two-factor sign-in on every founder account (GitHub, Render, Vercel, Neon, Tazapay, BlindPay, Brevo, Google) | 🙋 | Guide G6. |
+| 4.11 | Two-factor sign-in on every founder account (GitHub, Render, Vercel, Neon, BlindPay, Brevo, Google) | 🙋 | Guide G6. |
 | 4.12 | Separate production keys and database before real money | ⏸ | Today everything is sandbox/devnet. Before going live: new partner keys, a new Neon database, a new `FP_CLAIM_SEAL_KEY` and `BETTER_AUTH_SECRET`. |
 
 ## 5. Step-by-step guides (founder actions)
@@ -104,7 +104,7 @@ retries, refunds), quotes and fees, the Stellar payout vault.
 4. Under **Code scanning**, leave the default off: the repo's CodeQL workflow already runs.
 
 ### G6. Two-factor sign-in (about 2 minutes per account)
-For each of GitHub, Render, Vercel, Neon, Tazapay, BlindPay, Brevo and the Google account
+For each of GitHub, Render, Vercel, Neon, BlindPay, Brevo and the Google account
 ccpeoplesolutions@gmail.com:
 1. Open the account's **Security** settings.
 2. Turn on **two-factor authentication** with an authenticator app (Google Authenticator or 1Password), not SMS.

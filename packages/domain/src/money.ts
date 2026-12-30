@@ -61,7 +61,7 @@ export const CURRENCY_DECIMALS: Readonly<Record<string, number>> = {
   MXN: 2,
   COP: 2,
   ARS: 2,
-  /** CCR-31: Tazapay payout currencies (ISO 4217 minor units). */
+  /** CCR-31: further payout currencies (ISO 4217 minor units). */
   AED: 2,
   AUD: 2,
   BDT: 2,

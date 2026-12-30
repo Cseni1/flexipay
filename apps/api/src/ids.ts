@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 
 export type IdPrefix =
 	| "org"
+	| "cev"
 	| "key"
 	| "rcp"
 	| "end"

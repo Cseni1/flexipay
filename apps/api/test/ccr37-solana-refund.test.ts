@@ -107,16 +107,16 @@ function fakeRefundRpc(
 	};
 }
 
-function stubTazapay(
+function stubPartner(
 	api: Api,
 	opts: { reverseFails?: boolean } = {},
 ): void {
 	const stub: ProviderAdapter = {
-		id: "tazapay_sandbox",
+		id: "due_sandbox",
 		capabilities: () => ({
-			providerId: "tazapay_sandbox",
-			countries: ["KE", "PH"],
-			currencies: ["KES", "PHP", "TGBP", "GBP"],
+			providerId: "due_sandbox",
+			countries: ["NG", "PH"],
+			currencies: ["NGN", "PHP", "TGBP", "GBP"],
 			endpointTypes: ["bank_account"],
 			legKinds: ["convert", "payout"],
 			limits: null,
@@ -125,7 +125,7 @@ function stubTazapay(
 		quote: async (req) => {
 			const same = req.amountIn.currency === req.outCurrency;
 			return {
-				providerId: "tazapay_sandbox",
+				providerId: "due_sandbox",
 				amountIn: req.amountIn,
 				amountOut: same
 					? req.amountIn
@@ -140,7 +140,7 @@ function stubTazapay(
 			};
 		},
 		execute: async (leg) => ({
-			externalRef: `tazapay-stub:${leg.kind}:${leg.legId}:${leg.attempt}`,
+			externalRef: `due-stub:${leg.kind}:${leg.legId}:${leg.attempt}`,
 		}),
 		status: async (externalRef) =>
 			externalRef.includes(":payout:")
@@ -149,7 +149,7 @@ function stubTazapay(
 						externalRef,
 						error: {
 							code: "provider_down",
-							message: "Tazapay payout failed after settle",
+							message: "Due payout failed after settle",
 						},
 					}
 				: { status: "succeeded" as const, externalRef },
@@ -161,8 +161,8 @@ function stubTazapay(
 	};
 	const original = api.runtime.getProvider.bind(api.runtime);
 	api.runtime.getProvider = (id) =>
-		id === "tazapay_sandbox" ? stub : original(id);
-	api.runtime.liveProviderIds = ["tazapay_sandbox"];
+		id === "due_sandbox" ? stub : original(id);
+	api.runtime.liveProviderIds = ["due_sandbox"];
 }
 
 function adaptersOf(api: Api): OrchestratorAdapters {
@@ -187,15 +187,15 @@ async function json(res: Response): Promise<any> {
 	}
 }
 
-/** Direct GB→KE bank payment funded into solana_settle_wait. */
+/** Direct GB→NG bank payment funded into solana_settle_wait. */
 async function fundedDirectKe(api: Api, key: string) {
 	const rcpRes = await fetch(`${api.base}/v1/recipients`, {
 		method: "POST",
 		headers: auth(key, { "idempotency-key": `r-rcp-${Math.random()}` }),
 		body: JSON.stringify({
-			name: "Worker KE",
+			name: "Worker NG",
 			kind: "individual",
-			country: "KE",
+			country: "NG",
 		}),
 	});
 	const rcp = (await json(rcpRes)) as { id: string };
@@ -207,13 +207,13 @@ async function fundedDirectKe(api: Api, key: string) {
 		body: JSON.stringify({
 			recipientId: rcp.id,
 			type: "bank_account",
-			country: "KE",
-			currency: "KES",
+			country: "NG",
+			currency: "NGN",
 			network: null,
 			details: {
 				accountNumber: "1234567890",
 				bankName: "Equity Bank",
-				swiftCode: "EQBLKENA",
+				swiftCode: "GTBINGLA",
 			},
 			simulated: true,
 		}),
@@ -228,8 +228,8 @@ async function fundedDirectKe(api: Api, key: string) {
 			source: { type: "bank_account", currency: "GBP", country: "GB" },
 			destination: {
 				type: "bank_account",
-				currency: "KES",
-				country: "KE",
+				currency: "NGN",
+				country: "NG",
 				recipientKind: "individual",
 			},
 			amount: { side: "send", value: { amount: "10000", currency: "GBP" } },
@@ -329,7 +329,7 @@ describe("CCR-37 Solana treasury refund", { timeout: 120_000 }, () => {
 		setSolanaRefundRpcForTests(fake.rpc);
 		const api = await startTestServer();
 		try {
-			stubTazapay(api);
+			stubPartner(api);
 			const { key } = await api.newOrg("CCR37 Refund Success");
 			const { payment, settle } = await fundedDirectKe(api, key);
 			const signature = Keypair.generate().publicKey.toBase58();
@@ -463,7 +463,7 @@ describe("CCR-37 Solana treasury refund", { timeout: 120_000 }, () => {
 		setSolanaRefundRpcForTests(fake.rpc);
 		const api = await startTestServer();
 		try {
-			stubTazapay(api);
+			stubPartner(api);
 			const { key } = await api.newOrg("CCR37 Refund Retry");
 			const { payment } = await fundedDirectKe(api, key);
 
@@ -518,7 +518,7 @@ describe("CCR-37 Solana treasury refund", { timeout: 120_000 }, () => {
 		setSolanaRefundRpcForTests(fake.rpc);
 		const api = await startTestServer();
 		try {
-			stubTazapay(api);
+			stubPartner(api);
 			const { key } = await api.newOrg("CCR37 Refund No Double");
 			const { payment } = await fundedDirectKe(api, key);
 
@@ -567,7 +567,7 @@ describe("CCR-37 Solana treasury refund", { timeout: 120_000 }, () => {
 		setSolanaRefundRpcForTests(fake.rpc);
 		const api = await startTestServer();
 		try {
-			stubTazapay(api);
+			stubPartner(api);
 			const { key } = await api.newOrg("CCR37 Refund Expired");
 			const { payment } = await fundedDirectKe(api, key);
 
@@ -624,7 +624,7 @@ describe("CCR-37 Solana treasury refund", { timeout: 120_000 }, () => {
 		setSolanaRefundRpcForTests(fake.rpc);
 		const api = await startTestServer();
 		try {
-			stubTazapay(api, { reverseFails: true });
+			stubPartner(api, { reverseFails: true });
 			const { key } = await api.newOrg("CCR37 Reverse Failed");
 			const { payment } = await fundedDirectKe(api, key);
 

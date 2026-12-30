@@ -15,6 +15,11 @@ import {
 	transitionLeg,
 	transitionPayment,
 } from "./persist.ts";
+import {
+	assertWalletsAllowed,
+	captureTravelRule,
+	checkHold,
+} from "../compliance/index.ts";
 
 /**
  * CCR-24 + Lane B: accept a Solana destination (USDC or, CCR-26, TGBP) without vault release.
@@ -52,6 +57,12 @@ export async function acceptSolanaClaimDestination(
 	if (settle.releaseTxRef) {
 		throw new Error("settle already has release evidence");
 	}
+
+	await assertWalletsAllowed(db, [opts.address], {
+		context: "solana_recipient_link",
+		organizationId: payment.organizationId,
+		paymentId,
+	});
 
 	// F9: leave no vault lock behind when settling on Solana instead.
 	if (settle.externalRef || settle.lockTxRef) {
@@ -265,6 +276,12 @@ export async function completeSolanaTransferSettle(
 	});
 	const settle = payment.legs.find((l) => l.kind === "settle");
 	if (!settle) throw new Error("settle leg missing");
+	// A hit leaves the payment unsettled: received funds stay frozen and nothing is paid onward.
+	await assertWalletsAllowed(db, [opts.payer, opts.destination], {
+		context: "solana_transfer",
+		organizationId: payment.organizationId,
+		paymentId,
+	});
 	const solanaRail = solanaRailForAsset(payment.quote.receiveCurrency) ?? "solana_usdc";
 
 	if (settle.releaseTxRef) {
@@ -293,6 +310,7 @@ export async function completeSolanaTransferSettle(
 			},
 		});
 		const after = await db.payment.findUniqueOrThrow({ where: { id: paymentId } });
+		await captureTravelRule(db, paymentId);
 		return { status: after.status as PaymentStatus };
 	}
 
@@ -313,6 +331,11 @@ export async function completeSolanaTransferSettle(
 	if (!directSettle && payment.claimLink?.status !== "accepted") {
 		throw new Error("Solana destination must be accepted on the claim first");
 	}
+
+	// The sender is only known once the transfer is on-chain. A direct payment can still be held
+	// before the onward payout; a claim-link transfer went straight to the recipient, so there is
+	// nothing left to hold (the rules ran before the payer was given the address).
+	if (directSettle) await checkHold(db, paymentId, { senderWallet: opts.payer });
 
 	const reused = await db.leg.findFirst({
 		where: {
@@ -392,6 +415,7 @@ export async function completeSolanaTransferSettle(
 	}
 
 	const after = await db.payment.findUniqueOrThrow({ where: { id: paymentId } });
+	await captureTravelRule(db, paymentId);
 	return { status: after.status as PaymentStatus };
 }
 
