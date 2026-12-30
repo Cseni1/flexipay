@@ -998,3 +998,9 @@ Promised to the tGBP partner before go-live (25 Jan 2027). Code: `apps/api/src/c
 - **API (operators):** `GET /v1/ops/compliance` now lists `holds`; `POST /v1/ops/compliance/holds/{paymentId}/release` and `/refuse`. Refuse cancels an unfunded payment, refunds one FlexiPay's flow holds, or fails one where nothing moved. A released payment keeps its quoted amounts.
 - **Migration:** `20261230120000_compliance_holds` (additive; backfills known sender wallets). Apply it after `20261227120000_compliance_controls` and **before** deploying this code.
 - **Not covered:** passkey claim release relies on the payment never having been funded.
+
+## CCR-54: non-custodial Solana settlement (proposed, 27 Dec 2026)
+
+- `FP_FEE_WALLET`; new `POST /v1/payments/{id}/solana/transaction`; public `GET/POST /v1/solana/pay/{id}`; intent adds `feeWallet`, `feeAmount`, `buildOnServer`, `partnerDeposit`, and `recipient` may be absent; optional `DepositOrderProvider` adapter interface.
+- Mainnet refuses the treasury and FlexiPay-funded partner payouts. Design and open items: `docs/NON_CUSTODIAL.md`.
+

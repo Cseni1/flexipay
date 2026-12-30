@@ -22,9 +22,13 @@ export function getSolanaRefundRpc(): SolanaRefundRpc {
 	const cfg = getSolanaRuntimeConfig();
 	return connectionAsRefundRpc(new Connection(cfg.rpcUrl, "confirmed"));
 }
+import { isSolanaMainnet } from "./split.ts";
 
 /** Signer for the stored treasury; refuses a secret whose public key does not match. */
 export function treasuryRefundSigner(treasury: string): Keypair {
+	if (isSolanaMainnet()) {
+		throw new Error("FlexiPay signs no Solana transfers on mainnet (non-custodial)");
+	}
 	return loadSigner(process.env, treasury);
 }
 

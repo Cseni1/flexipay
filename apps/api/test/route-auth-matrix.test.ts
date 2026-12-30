@@ -156,6 +156,8 @@ describe("route table invariants", () => {
 				expect(
 					r.path === "/healthz" ||
 						r.path === "/v1/solana/config" ||
+						// Solana Pay transaction request: unsigned transfer only, unguessable id.
+						r.path === "/v1/solana/pay/{id}" ||
 						// CCR-52: aggregate counts only, no identifiers.
 						r.path === "/v1/stats/solana" ||
 						r.path === "/v1/webhooks/blindpay" ||
@@ -268,6 +270,10 @@ const CROSS_ORG: Record<string, { path: () => string; body?: unknown }> = {
 	"POST /v1/payments/{id}/solana/confirm": {
 		path: () => `/v1/payments/${owned.payment}/solana/confirm`,
 		body: { signature: SIG },
+	},
+	"POST /v1/payments/{id}/solana/transaction": {
+		path: () => `/v1/payments/${owned.payment}/solana/transaction`,
+		body: { payer: "1".repeat(32) },
 	},
 	"POST /v1/payments/{id}/blindpay/delegation": {
 		path: () => `/v1/payments/${owned.payment}/blindpay/delegation`,

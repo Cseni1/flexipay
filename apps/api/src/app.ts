@@ -143,6 +143,17 @@ export function createApp(deps: {
 	mountSecurityHeaders(app);
 
 	// Better Auth reads the raw body itself: mount it before express.json.
+	// Solana Pay transaction requests are fetched by wallets from any origin; no credentials.
+	app.use("/v1/solana/pay", (req, res, next) => {
+		res.setHeader("Access-Control-Allow-Origin", "*");
+		res.setHeader("Access-Control-Allow-Headers", "Content-Type, Accept-Encoding");
+		res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+		if (req.method === "OPTIONS") {
+			res.status(204).end();
+			return;
+		}
+		next();
+	});
 	app.use("/api/auth", (_req, res, next) => {
 		res.setHeader("Cache-Control", "no-store");
 		next();

@@ -178,6 +178,8 @@ export {
 	SolanaSwapConfirmResponseSchema,
 	SolanaSwapRequestSchema,
 	SolanaSwapResponseSchema,
+	SolanaTransactionRequestSchema,
+	SolanaTransactionResponseSchema,
 	SolanaTransferIntentSchema,
 	type SolanaSwapConfirmResponse,
 	type SolanaSwapResponse,
@@ -193,6 +195,9 @@ export {
   PaymentRequestAmountSchema,
   PaymentRequestSchema,
   PaymentRequestStatusSchema,
+  SolanaPayTransactionMetaSchema,
+  SolanaPayTransactionRequestSchema,
+  SolanaPayTransactionResponseSchema,
   type CreatePaymentRequestBody,
   type PaymentRequest,
 } from "./payment-requests.ts";

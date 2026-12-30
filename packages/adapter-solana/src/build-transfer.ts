@@ -20,6 +20,8 @@ export type BuildUsdcTransferInput = {
 	decimals: number;
 	/** Solana Pay reference pubkey (read-only non-signer key on the transfer). */
 	reference?: string;
+	/** FlexiPay's fee, sent from the payer to the fee wallet in the same atomic transaction. */
+	fee?: { owner: string; amountMinor: bigint };
 };
 
 export type BuiltUsdcTransfer = {
@@ -77,6 +79,22 @@ export async function buildUsdcTransferTransaction(
 		),
 		transferIx,
 	];
+
+	if (input.fee && input.fee.amountMinor > 0n) {
+		const feeOwner = parseSolanaAddress(input.fee.owner);
+		const feeAta = ataFor(mint, feeOwner);
+		instructions.push(
+			createAssociatedTokenAccountIdempotentInstruction(payer, feeAta, feeOwner, mint),
+			createTransferCheckedInstruction(
+				sourceAta,
+				mint,
+				feeAta,
+				payer,
+				input.fee.amountMinor,
+				input.decimals,
+			),
+		);
+	}
 
 	const { blockhash, lastValidBlockHeight } =
 		await input.connection.getLatestBlockhash("confirmed");

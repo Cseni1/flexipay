@@ -342,3 +342,31 @@ export interface SettlementAdapter {
   /** Recovers a lock after a lost response (RULES.md payout_by_external). */
   findLock(payer: string, paymentId: string, attempt: number): Promise<string | undefined>;
 }
+
+/**
+ * A payout partner that gives each payment its own on-chain deposit address, so the sender's
+ * wallet pays the partner directly and FlexiPay never holds the money.
+ *
+ * Contract: the order is paid out from the sender's deposit only, and any return goes to
+ * `refundAddress`. After the deposit, `status(externalRef)` reports `failed` with code
+ * `returned_to_wallet` only once the money is back with the sender.
+ */
+export interface DepositOrderProvider extends ProviderAdapter {
+  createDepositOrder(order: {
+    paymentId: string;
+    legId: string;
+    /** Settlement asset code (USDC or TGBP) and the exact amount in its mint minor units. */
+    asset: string;
+    mint: string;
+    amountMinor: bigint;
+    refundAddress: string;
+    outCurrency: string;
+    endpoint?: EndpointRef;
+  }): Promise<{ externalRef: string; depositAddress: string; expiresAtMs: number }>;
+}
+
+export function isDepositOrderProvider(
+  provider: ProviderAdapter | undefined,
+): provider is DepositOrderProvider {
+  return typeof (provider as DepositOrderProvider | undefined)?.createDepositOrder === "function";
+}

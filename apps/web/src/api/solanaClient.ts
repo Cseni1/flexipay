@@ -30,7 +30,12 @@ export type SolanaIntent = {
 	usdcMint: string
 	usdcDecimals: number
 	amount: string
+	/** Empty for a partner-deposit route until the sender's wallet is connected. */
 	recipient: string
+	/** FlexiPay's fee, paid on top of `amount` in the same transaction. */
+	feeAmount: string
+	buildOnServer: boolean
+	partnerDeposit: boolean
 	reference: string
 	intentIssuedAt: string
 	label: string
@@ -147,6 +152,9 @@ export function parseSolanaIntent(payload: unknown): SolanaIntent {
 		amount: typeof raw.amount === "string" ? raw.amount : "",
 		recipient: typeof raw.recipient === "string" ? raw.recipient : "",
 		reference: typeof raw.reference === "string" ? raw.reference : "",
+		feeAmount: typeof raw.feeAmount === "string" ? raw.feeAmount : "",
+		buildOnServer: raw.buildOnServer === true,
+		partnerDeposit: raw.partnerDeposit === true,
 		intentIssuedAt:
 			typeof raw.intentIssuedAt === "string" ? raw.intentIssuedAt : "",
 		label: typeof raw.label === "string" ? raw.label : "",
@@ -191,6 +199,34 @@ export const getSolanaIntent = async (
 		)
 	}
 	return parseSolanaIntent(payload)
+}
+
+/** Unsigned transaction (payment plus FlexiPay fee) for this wallet to sign. */
+export const getSolanaTransaction = async (
+	paymentId: string,
+	payer: string,
+): Promise<{ transaction: string }> => {
+	const response = await fetch(
+		`/v1/payments/${encodeURIComponent(paymentId)}/solana/transaction`,
+		{
+			method: "POST",
+			headers: {
+				Accept: "application/json",
+				"Content-Type": "application/json",
+			},
+			body: JSON.stringify({ payer }),
+		},
+	)
+	const payload = await json(response)
+	if (!response.ok) {
+		const record = (payload ?? {}) as { code?: string; message?: string }
+		throw new ApiError(
+			response.status,
+			record.code ?? "http_error",
+			record.message ?? "Solana transaction failed",
+		)
+	}
+	return payload as { transaction: string }
 }
 
 export const confirmSolanaTransfer = async (

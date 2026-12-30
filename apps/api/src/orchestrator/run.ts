@@ -43,6 +43,7 @@ import {
 	type SolanaRefundResult,
 } from "./solana-refund.ts";
 import type { OrchestratorAdapters } from "./types.ts";
+import { isPartnerDeposit } from "../solana/partner-deposit.ts";
 
 function moneyOf(value: string, currency: string): Money {
 	return { amount: value, currency };
@@ -564,7 +565,10 @@ async function onProviderLegFailed(
 		where: { paymentId: payment.id },
 		orderBy: { position: "asc" },
 	});
-	const senderWallet = rows.some((l) => l.rail === SENDER_WALLET_BLINDPAY_RAIL);
+	// Both kinds were funded by the sender's own wallet: the partner returns the money there.
+	const senderWallet = rows.some(
+		(l) => l.rail === SENDER_WALLET_BLINDPAY_RAIL || isPartnerDeposit(l),
+	);
 	// A failed sender-wallet payout already returns the stablecoins. Do not retry execute(),
 	// which would pull from a BlindPay-managed wallet.
 	const action =
@@ -1551,7 +1555,7 @@ async function handleLegFailure(
 	});
 	const failed = payment.legs.find((l) => l.id === failedLegId)!;
 	const senderWallet = payment.legs.some(
-		(l) => l.rail === SENDER_WALLET_BLINDPAY_RAIL,
+		(l) => l.rail === SENDER_WALLET_BLINDPAY_RAIL || isPartnerDeposit(l),
 	);
 	// A settle leg that failed after the lock exists (fee drift, CCR-15) must be refunded through
 	// the vault: decideOnFailure only sees `settle` as settled once it succeeded.
@@ -1636,7 +1640,7 @@ async function handleLegFailure(
 	// original payer; only a confirmed refund may continue to `refunded`.
 	let solanaRefund: SolanaRefundResult;
 	try {
-		solanaRefund = await refundSolanaSettleIfOwed(db, paymentId);
+		solanaRefund = await refundSolanaSettleIfOwed(db, paymentId, adapters);
 	} catch (cause) {
 		const reason =
 			cause instanceof Error ? cause.message : "Solana refund failed";

@@ -59,7 +59,15 @@ export const SolanaTransferIntentSchema = z
 		usdcDecimals: z.number().int().nonnegative(),
 		/** Minor units as integer string (the asset's mint decimals). */
 		amount: z.string().regex(/^\d+$/),
-		recipient: SolanaBase58Schema,
+		/** Absent only for a partner-deposit route before the sender's wallet is known. */
+		recipient: SolanaBase58Schema.optional(),
+		/** FlexiPay's fee transfer, paid on top of `amount` in the same transaction. */
+		feeWallet: SolanaBase58Schema.optional(),
+		feeAmount: z.string().regex(/^\d+$/).optional(),
+		/** True: sign the transaction from POST .../solana/transaction. */
+		buildOnServer: z.boolean().optional(),
+		/** True: `recipient` is the payout partner's deposit address. */
+		partnerDeposit: z.boolean().optional(),
 		/** Solana Pay reference pubkey the transfer must include (Lane B / F4). */
 		reference: SolanaBase58Schema,
 		/** ISO time when this intent was first issued (confirm rejects older txs). */
@@ -70,6 +78,28 @@ export const SolanaTransferIntentSchema = z
 	.strict();
 
 export type SolanaTransferIntent = z.infer<typeof SolanaTransferIntentSchema>;
+
+export const SolanaTransactionRequestSchema = z
+	.object({
+		/** The sender's wallet: signs, pays, and receives any partner refund. */
+		payer: SolanaBase58Schema,
+	})
+	.strict();
+
+export const SolanaTransactionResponseSchema = z
+	.object({
+		/** Unsigned legacy transaction, base64. */
+		transaction: z.string().min(1),
+		lastValidBlockHeight: z.number().int().nonnegative(),
+		mint: SolanaBase58Schema,
+		decimals: z.number().int().nonnegative(),
+		amount: z.string().regex(/^\d+$/),
+		recipient: SolanaBase58Schema,
+		feeWallet: SolanaBase58Schema.optional(),
+		feeAmount: z.string().regex(/^\d+$/).optional(),
+		reference: SolanaBase58Schema,
+	})
+	.strict();
 
 export const SolanaConfirmRequestSchema = z
 	.object({

@@ -21,6 +21,8 @@ export type TransferVerifyInput = {
 	 * (intent issued-at). Missing blockTime is treated as not yet confirmable.
 	 */
 	notBeforeUnix?: number;
+	/** FlexiPay's fee: must reach this owner, in the same mint, in the same transaction. */
+	fee?: { owner: string; amountMinor: bigint };
 };
 
 export type TransferVerifyOk = {
@@ -45,6 +47,7 @@ export type TransferVerifyFail = {
 		| "amount_too_low"
 		| "no_token_transfer"
 		| "missing_reference"
+		| "fee_missing"
 		| "stale_transaction"
 		| "rpc_error";
 	message: string;
@@ -112,6 +115,7 @@ export async function verifyUsdcTransfer(
 		usdcDecimals: input.usdcDecimals,
 		reference: input.reference,
 		notBeforeUnix: input.notBeforeUnix,
+		fee: input.fee,
 	});
 }
 
@@ -126,6 +130,7 @@ export function evaluateParsedTransfer(
 		usdcDecimals: number;
 		reference?: string;
 		notBeforeUnix?: number;
+		fee?: { owner: string; amountMinor: bigint };
 	},
 ): TransferVerifyResult {
 	const mint = parseSolanaAddress(input.mint).toBase58();
@@ -183,10 +188,27 @@ export function evaluateParsedTransfer(
 				message: `Recipient gained ${delta.toString()} minor units; expected at least ${input.amountMinor.toString()}`,
 			};
 		}
+		let paid = delta;
+		if (input.fee && input.fee.amountMinor > 0n) {
+			const feeOwner = parseSolanaAddress(input.fee.owner).toBase58();
+			// If the fee wallet is also the recipient, one balance has to cover both amounts.
+			const shared = feeOwner === recipientOwner;
+			const gained = shared
+				? delta - input.amountMinor
+				: (recipientMintDelta(pre, post, mint, feeOwner) ?? 0n);
+			if (gained < input.fee.amountMinor) {
+				return {
+					ok: false,
+					reason: "fee_missing",
+					message: `FlexiPay fee wallet gained ${gained.toString()} minor units; expected at least ${input.fee.amountMinor.toString()}`,
+				};
+			}
+			if (shared) paid = delta - input.fee.amountMinor;
+		}
 		return {
 			ok: true,
 			signature: input.signature,
-			amountMinor: delta,
+			amountMinor: paid,
 			mint,
 			recipientOwner,
 			payer: payerForMint(pre, post, mint, recipientOwner),
