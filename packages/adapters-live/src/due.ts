@@ -198,18 +198,31 @@ function enumValue(value: string, oneOf: string[] | undefined): string {
 	return oneOf?.find((v) => v.toLowerCase() === wanted) ?? value
 }
 
-/** Names an institution answers to: "PayMaya/ Maya Wallet" -> paymaya, maya. */
+const NAME_SUFFIXES = new Set(["bank", "wallet", "limited", "ltd", "plc", "berhad"])
+
+/**
+ * Names an institution answers to: "PayMaya/ Maya Wallet" -> paymaya, maya. The value can come
+ * from a caller, so it is cut to 200 characters and split without backtracking patterns.
+ */
 function institutionAliases(name: string): string[] {
-	const inBrackets = [...name.matchAll(/\(([^)]*)\)/g)].map((m) => m[1]!)
-	return [...name.replace(/\([^)]*\)/g, " ").split("/"), ...inBrackets]
-		.map((part) =>
-			part
+	const outside: string[] = []
+	const inside: string[] = []
+	const pieces = name.slice(0, 200).split(")")
+	pieces.forEach((piece, i) => {
+		const open = i < pieces.length - 1 ? piece.indexOf("(") : -1
+		outside.push(open < 0 ? piece : piece.slice(0, open))
+		if (open >= 0) inside.push(piece.slice(open + 1))
+	})
+	return [...outside.join(" ").split("/"), ...inside]
+		.map((part) => {
+			const words = part
 				.toLowerCase()
-				.replace(/[^\p{L}\p{N}]+/gu, " ")
-				.trim()
-				.replace(/( (bank|wallet|limited|ltd|plc|berhad))+$/, "")
-				.replace(/ /g, ""),
-		)
+				.split(/[^\p{L}\p{N}]+/u)
+				.filter((w) => w.length > 0)
+			while (words.length > 1 && NAME_SUFFIXES.has(words[words.length - 1]!))
+				words.pop()
+			return words.join("")
+		})
 		.filter((alias) => alias.length > 0)
 }
 
