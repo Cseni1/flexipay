@@ -93,18 +93,18 @@ function depositPartner(api: Api) {
 	const state: { orders: any[]; status: ProviderLegState["status"]; code?: "returned_to_wallet" } =
 		{ orders: [], status: "processing" };
 	const partner: DepositOrderProvider = {
-		id: "tazapay_sandbox",
+		id: "due_sandbox",
 		capabilities: () => ({
-			providerId: "tazapay_sandbox",
-			countries: ["KE"],
-			currencies: ["KES", "TGBP", "GBP"],
+			providerId: "due_sandbox",
+			countries: ["NG"],
+			currencies: ["NGN", "TGBP", "GBP"],
 			endpointTypes: ["bank_account"],
 			legKinds: ["convert", "payout"],
 			limits: null,
 			simulated: true,
 		}),
 		quote: async (req) => ({
-			providerId: "tazapay_sandbox",
+			providerId: "due_sandbox",
 			amountOut: { amount: req.amountIn.amount, currency: req.outCurrency },
 			fee: { amount: "0", currency: req.amountIn.currency },
 			fxRate: req.amountIn.currency === req.outCurrency ? null : "1",
@@ -138,12 +138,12 @@ function depositPartner(api: Api) {
 	return { state, partner };
 }
 
-const quoteKe = {
+const quoteNg = {
 	source: { type: "bank_account", currency: "GBP", country: "GB" },
 	destination: {
 		type: "bank_account",
-		currency: "KES",
-		country: "KE",
+		currency: "NGN",
+		country: "NG",
 		recipientKind: "individual",
 	},
 	amount: { side: "send", value: { amount: "10000", currency: "GBP" } },
@@ -153,20 +153,20 @@ const quoteKe = {
 
 async function directPayment(api: Api, key: string) {
 	const rcp = await call(api, key, "/v1/recipients", {
-		name: "Worker KE",
+		name: "Worker NG",
 		kind: "individual",
-		country: "KE",
+		country: "NG",
 	});
 	const ep = await call(api, key, "/v1/endpoints", {
 		recipientId: rcp.body.id,
 		type: "bank_account",
-		country: "KE",
-		currency: "KES",
+		country: "NG",
+		currency: "NGN",
 		network: null,
-		details: { accountNumber: "1234567890", bankName: "Equity Bank", swiftCode: "EQBLKENA" },
+		details: { accountNumber: "1234567890", bankName: "Access Bank", swiftCode: "ABNGNGLA" },
 		simulated: true,
 	});
-	const quote = await call(api, key, "/v1/quotes", quoteKe);
+	const quote = await call(api, key, "/v1/quotes", quoteNg);
 	assert.equal(quote.status, 201, JSON.stringify(quote.body));
 	const payment = await call(api, key, "/v1/payments", {
 		quoteId: quote.body.id,
@@ -277,7 +277,7 @@ describe("non-custodial settlement", { timeout: 60_000 }, () => {
 			const { key } = await api.newOrg("NC refuse");
 			const { partner } = depositPartner(api);
 			delete (partner as Partial<DepositOrderProvider>).createDepositOrder;
-			const quote = await call(api, key, "/v1/quotes", quoteKe);
+			const quote = await call(api, key, "/v1/quotes", quoteNg);
 			assert.equal(quote.status, 422, JSON.stringify(quote.body));
 			assert.match(JSON.stringify(quote.body), /deposit address/);
 		} finally {
