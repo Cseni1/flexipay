@@ -285,7 +285,7 @@ async function transferPlan(
 		if (!split) {
 			await assertWalletsAllowed(ctx.db, [treasury!], {
 				context: "solana_intent",
-				organizationId: ctx.org.id,
+				organizationId: ctx.org?.id,
 				paymentId: payment.id,
 			});
 			return {
@@ -305,7 +305,7 @@ async function transferPlan(
 		const deposit = await partnerDepositAddress(ctx, payment, asset, amount, payer);
 		await assertWalletsAllowed(ctx.db, [deposit], {
 			context: "solana_intent",
-			organizationId: ctx.org.id,
+			organizationId: ctx.org?.id,
 			paymentId: payment.id,
 		});
 		return {
@@ -339,7 +339,7 @@ async function transferPlan(
 	assertSettleWaiting(settle);
 	await assertWalletsAllowed(ctx.db, [destination.address], {
 		context: "solana_intent",
-		organizationId: ctx.org.id,
+		organizationId: ctx.org?.id,
 		paymentId: payment.id,
 	});
 	const intentAt = await ensureSolanaIntentIssuedAt(ctx.db, payment.id);
