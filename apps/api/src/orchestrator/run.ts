@@ -483,7 +483,7 @@ async function executeLeg(
 		data: { externalRef },
 	});
 
-	// CCR-32: persist a partner-created id (Tazapay beneficiary) on the endpoint for reuse.
+	// CCR-32: persist a partner-created id (e.g. a bank account) on the endpoint for reuse.
 	if (
 		started.partnerRefs &&
 		leg.kind === "payout" &&

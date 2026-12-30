@@ -14,7 +14,7 @@ const CORRIDORS = {
 				collect: ["sim_bank_us_ach"],
 				convert: ["sim_fx"],
 				settle: ["stellar_usdc"],
-				payout: ["sim_ewallet_ph", "tazapay_sandbox"],
+				payout: ["sim_ewallet_ph", "due_sandbox"],
 			},
 		},
 		{
@@ -28,7 +28,7 @@ const CORRIDORS = {
 				collect: ["sim_bank_gb_fps"],
 				convert: ["sim_fx"],
 				settle: ["solana_tgbp"],
-				payout: ["tazapay_sandbox"],
+				payout: ["due_sandbox"],
 			},
 		},
 		{
@@ -36,13 +36,13 @@ const CORRIDORS = {
 			to: { country: "KE", currency: "KES" },
 			allowedDestinationTypes: ["bank_account"],
 			recipientKinds: ["individual", "company"],
-			regulationNote: "Cross-border GBP to KES via Tazapay sandbox.",
+			regulationNote: "Cross-border GBP to KES via Due sandbox.",
 			simulated: true,
 			legsAvailable: {
 				collect: ["sim_bank_gb_fps"],
 				convert: ["sim_fx"],
 				settle: ["solana_tgbp"],
-				payout: ["tazapay_sandbox"],
+				payout: ["due_sandbox"],
 			},
 		},
 	],
@@ -196,7 +196,7 @@ test.describe("TASK 20 Send from and sandbox coverage", () => {
 		})
 	})
 
-	test("Where we pay is one world list: Kenya from pounds with Tazapay Sandbox, PH from pounds or dollars", async ({
+	test("Where we pay is one world list: Kenya from pounds with Due Sandbox, PH from pounds or dollars", async ({
 		page,
 	}) => {
 		await mockTask20(page)
@@ -219,7 +219,7 @@ test.describe("TASK 20 Send from and sandbox coverage", () => {
 		await expect(kenya.getByTestId("sandbox-from")).toHaveText(
 			"· from £ pounds",
 		)
-		await expect(kenya.getByText("Tazapay")).toBeVisible()
+		await expect(kenya.getByText("Due")).toBeVisible()
 		await expect(kenya.getByTestId("provider-badge")).toHaveText("Sandbox")
 		const ph = world.getByTestId("sandbox-country-PH")
 		await expect(ph.getByTestId("sandbox-from")).toHaveText(

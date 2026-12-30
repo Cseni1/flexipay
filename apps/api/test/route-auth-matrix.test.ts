@@ -159,7 +159,6 @@ describe("route table invariants", () => {
 						// CCR-52: aggregate counts only, no identifiers.
 						r.path === "/v1/stats/solana" ||
 						r.path === "/v1/webhooks/blindpay" ||
-					r.path === "/v1/webhooks/tazapay" ||
 						r.path.startsWith("/v1/claims/{token}"),
 					`${label(r)} is public; add it here only on purpose`,
 				).toBe(true);
@@ -387,8 +386,7 @@ describe("strict bodies: unknown fields → 400 validation_error", () => {
 	const posts = ROUTES.filter(
 		(r) =>
 			r.method === "post" &&
-			r.path !== "/v1/webhooks/blindpay" &&
-			r.path !== "/v1/webhooks/tazapay",
+			r.path !== "/v1/webhooks/blindpay",
 	);
 
 	function credentialsFor(r: RouteDef<any, any>): Record<string, string> {

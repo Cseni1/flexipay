@@ -41,7 +41,7 @@ test.describe("Live aggregator (read-only)", () => {
 			timeout: 90_000,
 		})
 		await country.selectOption("BR")
-		// TASK 20: Brazil is reachable from GBP (Tazapay) and USD (BlindPay); BlindPay needs USD.
+		// TASK 20: Brazil is reachable from GBP (Due) and USD (BlindPay); BlindPay needs USD.
 		const sendFrom = page.getByLabel("Send from")
 		await expect(sendFrom).toHaveValue("GB:GBP")
 		await sendFrom.selectOption("US:USD")
@@ -71,47 +71,6 @@ test.describe("Live aggregator (read-only)", () => {
 		await expect(page.getByTestId("aggregator-saving")).toContainText(
 			/more than the next best route/,
 		)
-		await expect(
-			page.getByRole("button", { name: "Create payment" }),
-		).toBeVisible()
-	})
-
-	test("UK to Kenya bank quote prices pounds through Tazapay (CCR-31)", async ({
-		page,
-	}) => {
-		await signInLive(page)
-		await page.goto("/")
-		await expect(
-			page.getByRole("heading", { name: "Send a payment" }),
-		).toBeVisible({
-			timeout: 90_000,
-		})
-		const country = page.getByLabel("Destination country")
-		await expect(country.locator('option[value="KE"]')).toHaveText("Kenya", {
-			timeout: 90_000,
-		})
-		await country.selectOption("KE")
-		// CCR-40: Kenya is reachable from pounds and dollars; Send from defaults to pounds.
-		await expect(page.getByLabel("Send from")).toHaveValue("GB:GBP")
-		await page
-			.getByLabel("Destination", { exact: true })
-			.selectOption("bank_account")
-		await page.getByLabel("Recipient kind").selectOption("individual")
-		const feePayer = page.getByLabel("Vault fee payer")
-		if (await feePayer.count()) await feePayer.selectOption("RecipientPays")
-		await page.getByLabel(/^Amount/).fill("100.00")
-		await page
-			.getByLabel("Recipient", { exact: true })
-			.fill("Live QA Kenya quote")
-		await page.getByRole("button", { name: "Get quote" }).click()
-
-		const why = page.getByTestId("why-this-route")
-		await expect(why).toBeVisible({ timeout: 120_000 })
-		await expect(why.getByText(/Tazapay/i).first()).toBeVisible()
-		await expect(
-			why.getByTestId("provider-badge").filter({ hasText: "Sandbox" }).first(),
-		).toBeVisible()
-		await expect(page.getByText(/KES/).first()).toBeVisible()
 		await expect(
 			page.getByRole("button", { name: "Create payment" }),
 		).toBeVisible()

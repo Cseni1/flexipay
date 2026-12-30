@@ -17,15 +17,14 @@ import {
 import { jsonRequest, type FetchLike, type HttpResult } from "./http.ts"
 
 // Due off-ramp adapter (CCR-50). Due (due.network) converts a stablecoin (or a GBP bank pay-in) to
-// local currency and pays the bank in one transfer, so like BlindPay and Tazapay it serves the
+// local currency and pays the bank in one transfer, so like BlindPay it serves the
 // convert + payout pair:
 // - convert: priced from Due's transfer quote (POST /v1/transfers/quote) for the exact input;
 //   executing it records the step, because the conversion happens inside the payout transfer.
 // - payout: creates/reuses a Due recipient for the endpoint, takes a receive-amount quote for the
 //   exact local amount and creates the transfer (POST /v1/transfers).
 // Source: USDC goes in on Due's Solana rail ("solana-local" in the sandbox, "solana" in
-// production); GBP and tGBP map to a GBP Faster Payments pay-in ("fp"), as Tazapay maps them to its
-// GBP holding balance. Funding the transfer (sending the USDC to Due's funding address, or paying
+// production); GBP and tGBP map to a GBP Faster Payments pay-in ("fp"). Funding the transfer (sending the USDC to Due's funding address, or paying
 // the GBP deposit details) is outside this adapter: `fundingInstructions()` returns where to pay.
 // An unfunded transfer stays `awaiting_funds` (leg processing) and Due expires it after 2 hours.
 // The production base URL is refused unless FP_DUE_LIVE_APPROVED=1 (written approval only).

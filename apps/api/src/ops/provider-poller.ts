@@ -2,7 +2,7 @@ import type { Db } from "../db.ts"
 import { fundAndRun } from "../orchestrator/index.ts"
 import type { OrchestratorAdapters } from "../orchestrator/types.ts"
 
-// CCR-29: partner legs (BlindPay, Tazapay) can stay `processing` for minutes or days. The leg
+// CCR-29: partner legs (e.g. BlindPay) can stay `processing` for minutes or days. The leg
 // runner stops at such a leg; this poller resumes each payment that has one, which re-reads the
 // partner's status and carries on to the next leg when it has succeeded.
 

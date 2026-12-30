@@ -980,3 +980,12 @@ Promised to the tGBP partner before go-live (25 Jan 2027). Code: `apps/api/src/c
 - **API:** `POST /v1/compliance/originator` (sender name and address), `GET /v1/ops/compliance` (operators only).
 - **Migration:** `20261227120000_compliance_controls` (additive). Apply it **before** deploying this code.
 - **Not covered:** Stellar passkey and anchor paths are not screened.
+
+## CCR-54 (builder, 30 Dec 2026): Tazapay removed
+
+- The Tazapay adapter, `implementation: "tazapay"`, the `tazapay_sandbox` provider row, `POST /v1/webhooks/tazapay` and every `TAZAPAY_*` / `FP_TAZAPAY_LIVE_APPROVED` env name are gone. Earlier entries that mention Tazapay are history.
+- `GET /v1/ops/partners` no longer returns `balances` (only Tazapay had them).
+- 116 corridors that had no payout provider without Tazapay are removed, so a quote for one answers `not_eligible` ("No corridor from X to Y"). Remaining cross-border: GB to BR, IN, MX, NG, PH; US to AR, BR, CO, IN, MX, NG, PH, ZA.
+- Where we pay no longer shows the static country list (`coverage.json` came from Tazapay metadata); it shows only what `GET /v1/corridors` returns.
+- Old rows that name `tazapay_sandbox` stay in the database. An unfinished leg on it is handled as an unregistered provider (CCR-14 retry or refund).
+- No migration.

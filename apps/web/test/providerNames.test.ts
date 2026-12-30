@@ -5,7 +5,7 @@ import { providerBadge, providerLabel } from "../src/payments/providerNames.ts"
 describe("providerNames", () => {
 	test("maps known partner and rail ids", () => {
 		assert.equal(providerLabel("blindpay_sandbox"), "BlindPay")
-		assert.equal(providerLabel("tazapay_sandbox"), "Tazapay")
+		assert.equal(providerLabel("due_sandbox"), "Due")
 		assert.equal(providerLabel("sim_bank_br_pix"), "Pix (simulated)")
 		assert.equal(providerLabel("sim_fx"), "FX (simulated)")
 		assert.equal(providerLabel("solana_usdc"), "Solana USDC")

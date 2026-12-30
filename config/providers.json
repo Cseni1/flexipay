@@ -322,143 +322,6 @@
       "implementation": "blindpay"
     },
     {
-      "id": "tazapay_sandbox",
-      "kind": "bank",
-      "countries": [
-        "PH",
-        "AD",
-        "AE",
-        "AR",
-        "AT",
-        "AU",
-        "BD",
-        "BE",
-        "BG",
-        "BR",
-        "CA",
-        "CH",
-        "CL",
-        "CN",
-        "CY",
-        "CZ",
-        "DE",
-        "DK",
-        "DZ",
-        "EE",
-        "ES",
-        "FI",
-        "FR",
-        "GH",
-        "GR",
-        "HK",
-        "HR",
-        "HU",
-        "ID",
-        "IE",
-        "IN",
-        "IS",
-        "IT",
-        "KE",
-        "KR",
-        "LI",
-        "LK",
-        "LT",
-        "LU",
-        "LV",
-        "MA",
-        "MT",
-        "MX",
-        "MY",
-        "NG",
-        "NL",
-        "NO",
-        "NP",
-        "PE",
-        "PK",
-        "PL",
-        "PT",
-        "RO",
-        "SE",
-        "SG",
-        "SI",
-        "SK",
-        "TH",
-        "TR",
-        "UG",
-        "UY",
-        "VN",
-        "ZA",
-        "US",
-        "GB"
-      ],
-      "currencies": [
-        "GBP",
-        "TGBP",
-        "USD",
-        "USDC",
-        "PHP",
-        "AED",
-        "ARS",
-        "AUD",
-        "BDT",
-        "BRL",
-        "CAD",
-        "CHF",
-        "CLP",
-        "CNY",
-        "CZK",
-        "DKK",
-        "DZD",
-        "EUR",
-        "GHS",
-        "HKD",
-        "HUF",
-        "IDR",
-        "INR",
-        "KES",
-        "KRW",
-        "LKR",
-        "MAD",
-        "MXN",
-        "MYR",
-        "NGN",
-        "NOK",
-        "NPR",
-        "PEN",
-        "PKR",
-        "PLN",
-        "RON",
-        "SEK",
-        "SGD",
-        "THB",
-        "TRY",
-        "UGX",
-        "UYU",
-        "VND",
-        "ZAR"
-      ],
-      "endpointTypes": [
-        "bank_account"
-      ],
-      "legKinds": [
-        "convert",
-        "payout"
-      ],
-      "fee": {
-        "fixed": {
-          "amount": "0",
-          "currency": "GBP"
-        },
-        "bps": 0
-      },
-      "fxSpreadBps": 0,
-      "estimatedTimeSeconds": 300,
-      "limits": null,
-      "simulated": true,
-      "placeholder": false,
-      "implementation": "tazapay"
-    },
-    {
       "id": "due_sandbox",
       "kind": "bank",
       "countries": [
@@ -536,6 +399,70 @@
       "simulated": true,
       "placeholder": false,
       "implementation": "ripio"
+    },
+    {
+      "id": "etherfuse_sandbox",
+      "kind": "bank",
+      "countries": [
+        "MX"
+      ],
+      "currencies": [
+        "USDC",
+        "MXN"
+      ],
+      "endpointTypes": [
+        "bank_account"
+      ],
+      "legKinds": [
+        "convert",
+        "payout"
+      ],
+      "fee": {
+        "fixed": {
+          "amount": "0",
+          "currency": "USDC"
+        },
+        "bps": 0
+      },
+      "fxSpreadBps": 0,
+      "estimatedTimeSeconds": 600,
+      "limits": null,
+      "simulated": true,
+      "placeholder": false,
+      "implementation": "etherfuse"
+    },
+    {
+      "id": "zynta_sandbox",
+      "kind": "bank",
+      "countries": [
+        "NG",
+        "KE"
+      ],
+      "currencies": [
+        "USDC",
+        "NGN",
+        "KES"
+      ],
+      "endpointTypes": [
+        "bank_account"
+      ],
+      "legKinds": [
+        "convert",
+        "payout"
+      ],
+      "fee": {
+        "fixed": {
+          "amount": "0",
+          "currency": "USDC"
+        },
+        "bps": 0
+      },
+      "fxSpreadBps": 0,
+      "estimatedTimeSeconds": 3600,
+      "limits": null,
+      "simulated": true,
+      "placeholder": false,
+      "implementation": "zynta"
     }
   ],
   "settlementRails": [

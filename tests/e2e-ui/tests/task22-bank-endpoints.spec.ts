@@ -19,7 +19,7 @@ const CORRIDORS = {
 				collect: ["sim_bank_gb_fps"],
 				convert: ["sim_fx"],
 				settle: ["solana_tgbp"],
-				payout: ["tazapay_sandbox"],
+				payout: ["due_sandbox"],
 			},
 		},
 	],
@@ -330,7 +330,7 @@ test.describe("TASK 22 bank endpoints", () => {
 	}) => {
 		await mockTask22(page, {
 			legErrorMessage:
-				"Tazapay beneficiary for endpoint end_1 is missing swiftCode; required_bank_codes: swift_code",
+				"Due beneficiary for endpoint end_1 is missing swiftCode; required_bank_codes: swift_code",
 		})
 		await page.goto("/payments/pay_bank_1")
 		await expect(page.getByTestId("leg-error")).toHaveText(

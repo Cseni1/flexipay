@@ -268,7 +268,7 @@ describe("usePaymentSaving", () => {
 		rememberQuoteSaving("q_2", {
 			amount: "7",
 			currency: "GBP",
-			nextBestLabel: "Tazapay",
+			nextBestLabel: "Due",
 		})
 		linkPaymentSaving("pay_2", "q_2")
 		getQuote.mockRejectedValue(new ApiError(404, "not_found", "gone"))

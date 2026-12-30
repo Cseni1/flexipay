@@ -229,7 +229,7 @@ export const confirmSolanaTransfer = async (
 		)
 	}
 	const body = payload as SolanaConfirmOk
-	// CCR-39: direct GB→abroad may stay processing while Tazapay runs.
+	// CCR-39: direct GB→abroad may stay processing while the payout partner runs.
 	if (body.paymentStatus !== "paid" && body.paymentStatus !== "processing") {
 		throw new ApiError(
 			502,
