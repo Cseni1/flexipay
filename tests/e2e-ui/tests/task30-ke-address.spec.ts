@@ -13,7 +13,7 @@ const CORRIDORS = {
 				collect: ["sim_bank_gb_fps"],
 				convert: ["sim_fx_gbp_tgbp"],
 				settle: ["solana_tgbp"],
-				payout: ["tazapay_sandbox"],
+				payout: ["due_sandbox"],
 			},
 		},
 		{
@@ -27,7 +27,7 @@ const CORRIDORS = {
 				collect: ["sim_bank_gb_fps"],
 				convert: ["sim_fx"],
 				settle: ["solana_tgbp"],
-				payout: ["tazapay_sandbox"],
+				payout: ["due_sandbox"],
 			},
 		},
 	],
@@ -36,7 +36,7 @@ const CORRIDORS = {
 const KE_REQUIREMENTS = {
 	country: "KE",
 	currency: "KES",
-	providerId: "tazapay_sandbox",
+	providerId: "due_sandbox",
 	detailKeys: ["accountNumber", "branchCode"],
 	localFields: [
 		"address.line1",
@@ -50,7 +50,7 @@ const KE_REQUIREMENTS = {
 const PH_REQUIREMENTS = {
 	country: "PH",
 	currency: "PHP",
-	providerId: "tazapay_sandbox",
+	providerId: "due_sandbox",
 	detailKeys: ["accountNumber"],
 	localFields: [],
 	addressRequired: false,

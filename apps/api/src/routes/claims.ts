@@ -228,6 +228,7 @@ export const claimRoutes: RouteDef<any, any>[] = [
 							adapters: adaptersOf(runtime),
 						});
 					} catch (e) {
+						if (e instanceof ApiError) throw e;
 						const msg = e instanceof Error ? e.message : "solana accept failed";
 						throw new ApiError(409, "invalid_state", msg);
 					}
@@ -249,6 +250,7 @@ export const claimRoutes: RouteDef<any, any>[] = [
 					if (e instanceof ClaimReleaseRefusedError) {
 						throw new ApiError(409, "settle_failed", e.message);
 					}
+					if (e instanceof ApiError) throw e;
 					// Release failed: claim stays `open`; payment stays `processing` (accepted ≠ paid).
 					const msg = e instanceof Error ? e.message : "release failed";
 					throw new ApiError(502, "release_failed", msg);

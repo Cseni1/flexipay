@@ -17,7 +17,6 @@ import { eventRoutes } from "./routes/events.ts";
 import { opsRoutes } from "./routes/ops.ts";
 import { paymentRoutes } from "./routes/payments.ts";
 import { blindpayRoutes } from "./routes/blindpay.ts";
-import { tazapayRoutes } from "./routes/tazapay.ts";
 import { swapRoutes } from "./routes/swap.ts";
 import { statsRoutes } from "./routes/stats.ts";
 import { quoteRoutes } from "./routes/quotes.ts";
@@ -30,6 +29,8 @@ import { createAuthRateLimiter } from "./auth/rate-limit.ts";
 import { sessionRoutes } from "./routes/session.ts";
 import { rateLimit } from "express-rate-limit";
 import { mountApiDocs } from "./docs.ts";
+import { complianceRoutes } from "./routes/compliance.ts";
+import { configureCompliance } from "./compliance/index.ts";
 import { KYC_FILE_MAX_BYTES, uploadSenderDocument } from "./blindpay/onboarding.ts";
 import { createApiRateLimiter, mountSecurityHeaders } from "./security.ts";
 import type { Rule } from "./auth/rate-limit.ts";
@@ -43,7 +44,6 @@ export const ROUTES: RouteDef<any, any>[] = [
 	...quoteRoutes,
 	...paymentRoutes,
 	...blindpayRoutes,
-	...tazapayRoutes,
 	...swapRoutes,
 	...statsRoutes,
 	...eventRoutes,
@@ -52,6 +52,7 @@ export const ROUTES: RouteDef<any, any>[] = [
 	...anchorClaimRoutes,
 	...solanaRoutes,
 	...paymentRequestRoutes,
+	...complianceRoutes,
 	...sandboxRoutes,
 ];
 
@@ -135,6 +136,7 @@ export function createApp(deps: {
 	/** Rate-limit rules for /v1 (default API_RULES); false turns the limit off. */
 	apiRateLimit?: Rule[] | false;
 }) {
+	configureCompliance(deps.config);
 	const app = express();
 	app.disable("x-powered-by");
 	if (deps.trustProxy) app.set("trust proxy", deps.trustProxy);

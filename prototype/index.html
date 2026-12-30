@@ -221,40 +221,31 @@ pre.code{background:#0d1526;color:#d8e2ff;border-radius:12px;padding:15px;overfl
 
 <script>
 /* ---------- data ---------- */
-const SYM = {GBP:'£', USD:'$', PHP:'₱', BRL:'R$', KES:'KSh ', INR:'₹', VND:'₫', EUR:'€'};
-const DEC = {VND:0};
+const SYM = {GBP:'£', USD:'$', PHP:'₱', BRL:'R$', KES:'KSh ', INR:'₹'};
+const DEC = {};
 const TOKEN = {GBP:'tGBP', USD:'USDC'};
 const TOKENS = ['tGBP','USDC'];
 /* Where we pay: local bank payouts, one world list */
 const WORLD = [
-  ['Europe',[['AD','Andorra','EUR'],['AT','Austria','EUR'],['BE','Belgium','EUR'],['BG','Bulgaria','EUR'],['HR','Croatia','EUR'],['CY','Cyprus','EUR'],['CZ','Czechia','CZK'],['DK','Denmark','DKK'],['EE','Estonia','EUR'],['FI','Finland','EUR'],['FR','France','EUR'],['DE','Germany','EUR'],['GR','Greece','EUR'],['HU','Hungary','HUF'],['IS','Iceland','ISK'],['IE','Ireland','EUR'],['IT','Italy','EUR'],['LV','Latvia','EUR'],['LI','Liechtenstein','CHF'],['LT','Lithuania','EUR'],['LU','Luxembourg','EUR'],['MT','Malta','EUR'],['NL','Netherlands','EUR'],['NO','Norway','NOK'],['PL','Poland','PLN'],['PT','Portugal','EUR'],['RO','Romania','RON'],['SK','Slovakia','EUR'],['SI','Slovenia','EUR'],['ES','Spain','EUR'],['SE','Sweden','SEK'],['CH','Switzerland','CHF']]],
-  ['Asia',[['BD','Bangladesh','BDT'],['CN','China','CNY'],['HK','Hong Kong','HKD'],['IN','India','INR'],['ID','Indonesia','IDR'],['MY','Malaysia','MYR'],['NP','Nepal','NPR'],['PK','Pakistan','PKR'],['PH','Philippines','PHP'],['SG','Singapore','SGD'],['KR','South Korea','KRW'],['LK','Sri Lanka','LKR'],['TH','Thailand','THB'],['VN','Vietnam','VND']]],
-  ['Africa',[['DZ','Algeria','DZD'],['GH','Ghana','GHS'],['KE','Kenya','KES'],['MA','Morocco','MAD'],['NG','Nigeria','NGN'],['ZA','South Africa','ZAR'],['UG','Uganda','UGX']]],
-  ['Americas',[['AR','Argentina','ARS'],['BR','Brazil','BRL'],['CA','Canada','CAD'],['CL','Chile','CLP'],['CO','Colombia','COP'],['MX','Mexico','MXN'],['PE','Peru','PEN'],['UY','Uruguay','UYU']]],
-  ['Middle East',[['TR','Türkiye','TRY'],['AE','United Arab Emirates','AED']]],
-  ['Oceania',[['AU','Australia','AUD']]]
+  ['Asia',[['IN','India','INR'],['PH','Philippines','PHP']]],
+  ['Africa',[['KE','Kenya','KES'],['NG','Nigeria','NGN']]],
+  ['Americas',[['AR','Argentina','ARS'],['BR','Brazil','BRL'],['CO','Colombia','COP'],['MX','Mexico','MXN']]]
 ];
 const COUNTRY = {}, CCY = {};
 WORLD.forEach(([,cs])=>cs.forEach(([c,n,k])=>{COUNTRY[c]=n;CCY[c]=k}));
-const partnersOf = c => c==='CO' ? ['BlindPay'] : ['BR','MX','AR'].includes(c) ? ['Tazapay','BlindPay'] : ['Tazapay'];
-const PARTNERS = {Tazapay:'Bank payouts in many countries', BlindPay:'Latin America: Brazil, Mexico, Colombia, Argentina'};
-/* Real sandbox quotes: what the recipient gets for 100 of the sending currency. p:null = another eligible route */
+/* Countries each partner adapter is configured for (config/providers.json), sandbox only */
+const BY_COUNTRY = {IN:['Due'], PH:['Due'], KE:['Zynta'], NG:['Due','Zynta'], AR:['BlindPay','Ripio'], BR:['BlindPay','Due','Ripio'], CO:['BlindPay','Due','Ripio'], MX:['BlindPay','Due','Ripio','Etherfuse']};
+const partnersOf = c => BY_COUNTRY[c]||[];
+const PARTNERS = {BlindPay:'Argentina, Brazil, Colombia, Mexico', Due:'Brazil, Colombia, India, Mexico, Nigeria, Philippines', Ripio:'Argentina, Brazil, Colombia, Mexico', Etherfuse:'Mexico', Zynta:'Kenya, Nigeria'};
+/* Sample quotes: what the recipient gets for 100 of the sending currency. p:null = another eligible route */
 const ROUTES = {
-  'GBP:KE':[{p:'Tazapay', per100:15778.86}],
-  'GBP:IN':[{p:'Tazapay', per100:11557.11}],
-  'GBP:VN':[{p:'Tazapay', per100:3137537}],
-  'GBP:FR':[{p:'Tazapay', per100:108.76}],
-  'GBP:PH':[{p:'Tazapay', per100:7771.93},{p:null, per100:7372.88}],
-  'USD:BR':[{p:'BlindPay', per100:539.63},{p:null, per100:534.37}],
-  'USD:PH':[{p:'Tazapay', per100:5699.72},{p:null, per100:5418.98}]
+  'USD:BR':[{p:'BlindPay', per100:539.63},{p:null, per100:534.37}]
 };
-/* Fees. FlexiPay: 1%. Partner payout fee per 100 sent: £4.08 is Tazapay's fee for £100 to the Philippines;
-   it is reused as a placeholder for every other route until those fees are confirmed. */
+/* Fees. FlexiPay: 1%. Partner payout fee per 100 sent is a placeholder until partners confirm their fees. */
 const FP_FEE = 0.01, PARTNER_FEE = 4.08;
-/* Cross rates for pairs without a direct sample quote (claim currencies, e.g. dollars to Kenya).
-   USD per GBP is implied by the two Philippines quotes; everything else is the best sandbox route above. */
-const USD_PER_GBP = 7771.93/5699.72;
-const PER_GBP = {GBP:1, tGBP:1, USD:USD_PER_GBP, USDC:USD_PER_GBP, PHP:77.7193, KES:157.7886, INR:115.5711, VND:31375.37, EUR:1.0876, BRL:5.3963*USD_PER_GBP};
+/* Sample cross rates for pairs without a sample quote (claim currencies, e.g. dollars to Kenya). */
+const USD_PER_GBP = 1.3635;
+const PER_GBP = {GBP:1, tGBP:1, USD:USD_PER_GBP, USDC:USD_PER_GBP, PHP:77.7193, KES:157.7886, INR:115.5711, BRL:5.3963*USD_PER_GBP};
 const conv = (n,from,to) => n/PER_GBP[from]*PER_GBP[to];
 const METHODS = {
   bank:{label:'Bank account', d:'Local bank payout through a partner'},
@@ -274,12 +265,12 @@ const recipients = [
   {id:'r1', name:'Maria Santos', kind:'Individual', country:'PH', cur:'PHP', detail:'BDO ••3210'},
   {id:'r2', name:'Wanjiru Kamau', kind:'Individual', country:'KE', cur:'KES', detail:'Equity Bank ••4417'},
   {id:'r3', name:'Priya Sharma', kind:'Individual', country:'IN', cur:'INR', detail:'HDFC Bank ••7731'},
-  {id:'r4', name:'Camille Laurent', kind:'Individual', country:'FR', cur:'EUR', detail:'BNP Paribas ••0912'},
+  {id:'r4', name:'Ana Costa', kind:'Individual', country:'BR', cur:'BRL', detail:'Bradesco ••0912'},
   {id:'r5', name:'Lucas Oliveira', kind:'Individual', country:'BR', cur:'BRL', detail:'Itaú ••9042'},
-  {id:'r6', name:'Linh Nguyen', kind:'Individual', country:'VN', cur:'VND', detail:'Vietcombank ••5582'},
+  {id:'r6', name:'Achieng Otieno', kind:'Individual', country:'KE', cur:'KES', detail:'KCB ••5582'},
   {id:'r7', name:'Jose Reyes', kind:'Individual', country:'PH', cur:'PHP', detail:'BPI ••6604'}
 ];
-/* Sample payments use the real sandbox amounts: £100 or $100 each, fees paid by the sender */
+/* Sample payments: £100 or $100 each, fees paid by the sender */
 let payments = [
   {id:'pay_7Q2KX', rid:'r2', amount:100, from:'acc_bank', method:'bank', feePayer:'sender', status:'completed', when:'Today, 09:41'},
   {id:'pay_4MD8V', rid:'r3', amount:100, from:'acc_tgbp', method:'bank', feePayer:'sender', status:'processing', when:'Today, 09:12'},
@@ -339,7 +330,7 @@ function quote({amount,from,rid,method='bank',feePayer='sender'}){
   if(wallet){ rcur = tok; routes = [mk(null,0,n=>n,false)]; }
   else { rcur = r.cur; const direct = ROUTES[cur+':'+r.country];
     routes = direct ? direct.map(x=>mk(x.p, amt*(x.fee??PARTNER_FEE)/100, n=>x.per100*n/100, false))
-                    : [mk(partnersOf(r.country).at(-1)==='BlindPay'?'BlindPay':'Tazapay', amt*PARTNER_FEE/100, n=>conv(n,cur,r.cur), true)];
+                    : [mk(partnersOf(r.country)[0], amt*PARTNER_FEE/100, n=>conv(n,cur,r.cur), true)];
     routes.sort((x,y)=>y.recv-x.recv); }
   const best = routes[0], next = routes[1]||null;
   return {amt, cur, tok, rcur, routes, best, next, saving: next ? best.recv-next.recv : 0, partner: best.p, pf: best.pf, fp, fees: best.fees, total: best.total, net: best.net, recv: best.recv, est: best.est, wallet, method, feePayer};
@@ -356,7 +347,7 @@ function whyRoute(q,r){
   if(q.wallet) return `<div class="note"><b>No payout partner needed.</b> ${esc(r.name)} receives ${q.tok} straight into ${intoText(r,q.method)}. Only the 1% FlexiPay fee applies.</div>`;
   return q.routes.map((x,i)=>`<div class="row"><span><b>${pname(x.p)}</b> ${sbx}${i===0?' <span class="pill ok">Chosen</span>':''}</span><span>${fmt(x.recv,q.rcur)}</span></div>`).join('')
     + (q.next ? `<p class="save">You get ${fmt(q.saving,q.rcur)} more than the next best route</p>`
-       : q.est ? `<p class="hint" style="margin:10px 0 0">Estimated from the sandbox quotes; no direct sample quote for this pair yet.</p>`
+       : q.est ? `<p class="hint" style="margin:10px 0 0">Estimated from sample rates; no direct sample quote for this pair yet.</p>`
        : `<p class="hint" style="margin:10px 0 0">${esc(q.partner)} is the only eligible route to ${COUNTRY[r.country]} in this preview.</p>`);
 }
 
@@ -391,7 +382,7 @@ const REQLOG=[['POST','/v1/quotes',201,142,'just now'],['POST','/v1/payments',20
 /* ---------- state + routing ---------- */
 const W_ADDR = '7xKXp2bQ8mN4vR6tY1zW3cD5fG9hJ2kL4nP6qS8uV9fQa';
 const M_ADDR = '9pQrT4kW2nB7xV5cZ8mL1hJ3gF6dS4aY2eR8uI0oLm3T';
-const S = {wallet:{act:'receive',tx:[{t:'Today, 08:05',label:'Paid Sample Café by QR',amt:-4.5},{t:'Yesterday',label:'Sent to Camille Laurent, France',amt:-100},{t:'Thu 5 Nov',label:'Received from Demo Platform',amt:600},{t:'Mon 2 Nov',label:'Received tGBP',amt:250}],qrStep:0},
+const S = {wallet:{act:'receive',tx:[{t:'Today, 08:05',label:'Paid Sample Café by QR',amt:-4.5},{t:'Yesterday',label:'Sent to Ana Costa, Brazil',amt:-100},{t:'Thu 5 Nov',label:'Received from Demo Platform',amt:600},{t:'Mon 2 Nov',label:'Received tGBP',amt:250}],qrStep:0},
   till:{amount:'4.50', paid:false, sales:[{t:'Today, 08:52',amt:3.20},{t:'Today, 08:15',amt:12.00},{t:'Today, 07:58',amt:6.40}]},
   view:'dashboard', payId:null, recId:null, accId:null, actFilter:'all', whereF:'all', toggles:{claim:true,payout:true,refund:true,till:true,weekly:false}, filter:'all', q:'',
   claim:{step:0, choice:null, ccy:null, pid:'pay_2KV8D'},
@@ -410,7 +401,7 @@ function vDashboard(){
   const area = line+` L${pts.at(-1)[0].toFixed(1)} ${H-18} L${pts[0][0].toFixed(1)} ${H-18} Z`;
   const last = pts.at(-1);
   return `<div class="view">
-  <div class="top"><div><h1>Good morning, Demo Platform</h1><p class="sub">Pounds first, into 60+ countries, each payment sent on the route that delivers the most.</p></div>
+  <div class="top"><div><h1>Good morning, Demo Platform</h1><p class="sub">Pounds first, each payment sent on the route that delivers the most.</p></div>
     <div class="two"><button class="btn" data-go="claimprev">Preview recipient page</button><button class="btn" data-go="till">Take payment</button><button class="btn primary" data-go="new">New payment</button></div></div>
   <div class="hero"><div style="position:relative;z-index:1"><h2>Available to send</h2><div class="big2">${gbp(gbpTotal)}</div>
       <p style="margin:-6px 0 14px;opacity:.85">Plus ${fmt(usdTotal,'USD')} in USDC, the dollar fallback</p>
@@ -419,8 +410,8 @@ function vDashboard(){
   <div class="grid g4" style="margin-top:16px">
     <div class="card kpi"><small>Sent, last 30 days</small><b>${gbp(sent30)}</b><span class="delta">+12.4% vs previous</span></div>
     <div class="card kpi"><small>In flight</small><b>${inflight.length}</b><span class="hint">${gbp(inflight.filter(p=>acct(p.from).cur==='GBP').reduce((s,p)=>s+p.amount,0))} on its way</span></div>
-    <div class="card kpi"><small>Countries paid</small><b>${countries}</b><span class="hint">Of 60+ we pay into</span></div>
-    <div class="card kpi"><small>Partners routed through</small><b>2</b><span class="hint">Tazapay and BlindPay · sandbox</span></div>
+    <div class="card kpi"><small>Countries paid</small><b>${countries}</b><span class="hint">Of ${Object.keys(COUNTRY).length} we pay into</span></div>
+    <div class="card kpi"><small>Partners routed through</small><b>${Object.keys(PARTNERS).length}</b><span class="hint">${Object.keys(PARTNERS).join(', ')} · sandbox</span></div>
   </div>
   <div class="grid g2" style="margin-top:16px">
     <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2>Payment volume</h2><span class="hint">Last 30 days, GBP ${simTag}</span></div>
@@ -434,7 +425,7 @@ function vDashboard(){
       </svg></div>
     <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2>Where the money goes</h2><button class="btn ghost sm" data-go="where">Where we pay</button></div>
       <div style="display:flex;flex-direction:column;gap:12px;margin-top:14px">
-        ${[['Philippines','GBP → PHP · Tazapay',31,'var(--brand)'],['Kenya','GBP → KES · Tazapay',22,'var(--accent)'],['India','GBP → INR · Tazapay',19,'var(--ok)'],['France','GBP → EUR · Tazapay',12,'var(--warn)'],['Vietnam','GBP → VND · Tazapay',9,'var(--muted)'],['Brazil','USD → BRL · BlindPay',7,'var(--ink)']].map(c=>`<div><div class="row" style="border:0;padding:0 0 5px"><b>${c[0]}</b><span>${c[2]}%</span></div><div style="height:8px;background:var(--surface2);border-radius:6px;overflow:hidden"><div style="width:${c[2]}%;height:100%;background:${c[3]}"></div></div><span class="hint">${c[1]}</span></div>`).join('')}
+        ${[['Philippines','GBP → PHP · Due',31,'var(--brand)'],['Kenya','GBP → KES · Zynta',22,'var(--accent)'],['India','GBP → INR · Due',19,'var(--ok)'],['Nigeria','GBP → NGN · Due',12,'var(--warn)'],['Mexico','GBP → MXN · Due',9,'var(--muted)'],['Brazil','USD → BRL · BlindPay',7,'var(--ink)']].map(c=>`<div><div class="row" style="border:0;padding:0 0 5px"><b>${c[0]}</b><span>${c[2]}%</span></div><div style="height:8px;background:var(--surface2);border-radius:6px;overflow:hidden"><div style="width:${c[2]}%;height:100%;background:${c[3]}"></div></div><span class="hint">${c[1]}</span></div>`).join('')}
       </div></div>
   </div>
   <div class="grid g2" style="margin-top:16px"><div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><h2>Recent payments</h2><button class="btn ghost sm" data-go="payments">See all</button></div>${payTable(payments.slice(0,5),true)}<p class="hint" style="margin:10px 0 0">Sample payments use real sandbox quotes for £100 and $100.</p></div>
@@ -527,11 +518,11 @@ function vNew(){
      ${q.wallet?`<div class="row"><span>Rate</span><span>${fmt(1,q.cur)} = 1.00 ${q.tok}</span></div>`:`<div class="row"><span>Payout partner</span><span>${pname(q.partner)} ${sbx}</span></div><div class="row"><span>Rate</span><span>${fmt(1,q.cur)} = ${fmt(q.net?q.recv/q.net:0,q.rcur)}</span></div>`}
      <div class="row tot"><span>You pay</span><span>${fmt(q.total,q.cur)}</span></div>
      <div class="note" style="margin-top:12px"><b>Why this route:</b> ${why}</div>
-     <p class="hint" style="margin:10px 0 0">Real sandbox quotes for ${fmt(100,q.cur)}. Other amounts are scaled in this preview.</p></div></div></div>`;
+     <p class="hint" style="margin:10px 0 0">Sample figures for preview only.</p></div></div></div>`;
 }
 function recForm(p){
   return `<label class="f">Name<input type="text" id="${p}rn" placeholder="First and last name"></label>
-    <label class="f">Country<select id="${p}rc">${['PH','KE','IN','VN','FR','BR'].map(c=>`<option value="${c}|${CCY[c]}">${COUNTRY[c]} · ${CCY[c]}</option>`).join('')}</select></label>
+    <label class="f">Country<select id="${p}rc">${['PH','KE','IN','BR'].map(c=>`<option value="${c}|${CCY[c]}">${COUNTRY[c]} · ${CCY[c]}</option>`).join('')}</select></label>
     <label class="f">Bank account<input type="text" id="${p}rb" placeholder="Bank and last 4 digits, e.g. BDO 3210"></label>
     <label class="f">Type<select id="${p}rk"><option>Individual</option><option>Company</option></select></label>`;
 }
@@ -551,13 +542,13 @@ function vRecipients(){
 function vWhere(){
   const f=S.whereF, total=WORLD.reduce((n,[,cs])=>n+cs.length,0);
   const sample=c=>{for(const cur of ['GBP','USD']){const x=ROUTES[cur+':'+c];if(x)return `${fmt(100,cur)} → ${fmt(x[0].per100,CCY[c])}`}return ''};
-  return `<div class="view"><div class="top"><div><h1>Where we pay</h1><p class="sub">Pay from pounds, dollars or stablecoins into 60+ countries. ${simTag}</p></div><button class="btn primary" data-go="new">New payment</button></div>
+  return `<div class="view"><div class="top"><div><h1>Where we pay</h1><p class="sub">Pay from pounds, dollars or stablecoins into ${total} countries. ${simTag}</p></div><button class="btn primary" data-go="new">New payment</button></div>
   <div class="card" style="margin-bottom:16px"><div style="display:flex;gap:10px 16px;flex-wrap:wrap;align-items:center"><b>Send from</b><span class="chips">${['GBP','USD','tGBP','USDC'].map(c=>`<span class="pill info">${c}</span>`).join('')}</span><span class="hint">Any of these, into any country below. Local bank payouts, ${total} countries listed.</span></div></div>
   <div class="chips" style="margin-bottom:14px">${[['all','All regions'],...WORLD.map(([g])=>[g,g])].map(c=>`<button class="chip" data-wf="${c[0]}" aria-pressed="${f===c[0]}">${c[1]}</button>`).join('')}</div>
   ${WORLD.filter(([g])=>f==='all'||f===g).map(([g,cs])=>`<section style="margin-bottom:20px"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><h2>${g}</h2><span class="pill info">${cs.length} ${cs.length===1?'country':'countries'}</span></div>
     <div class="card"><div class="wlist">${cs.map(([c,n,k])=>{const s=sample(c);return `<div class="ctry"><span><b>${n}</b><div class="hint">${k}</div></span><span><span style="font-weight:600">${partnersOf(c).join(' · ')}</span> ${sbx}${s?`<div class="hint">${s}</div>`:''}</span></div>`}).join('')}</div></div></section>`).join('')}
   <div class="grid g2e"><div class="card"><h2>Partners</h2><div style="margin-top:8px">${Object.entries(PARTNERS).map(([n,d])=>`<div class="row"><span><b>${n}</b><div class="hint">${d}</div></span><span>${sbx}</span></div>`).join('')}</div></div>
-   <div class="card"><h2>How routing works</h2><p class="hint" style="margin:8px 0 0">For every payment FlexiPay asks each eligible partner for a quote and sends the money on the route that delivers the most to the recipient. Where both Tazapay and BlindPay pay out, both are compared. FlexiPay is a tech provider; the partners hold the licences.</p></div></div></div>`;
+   <div class="card"><h2>How routing works</h2><p class="hint" style="margin:8px 0 0">For every payment FlexiPay asks each eligible partner for a quote and sends the money on the route that delivers the most to the recipient. Where more than one partner pays out, they are compared. FlexiPay is a tech provider; the partners hold the licences.</p></div></div></div>`;
 }
 function vTill(){
   const t=S.till, amt=Number(t.amount)||0, total=t.sales.reduce((s,x)=>s+x.amt,0);

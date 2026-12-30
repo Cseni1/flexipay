@@ -53,7 +53,7 @@ export interface ApiRuntime {
 	/** Base for claim URLs, e.g. https://api.example (no trailing slash). */
 	apiPublicBase: string;
 	sim?: SimProviders;
-	/** CCR-29: partner adapters registered from keys (BlindPay, Tazapay sandbox). */
+	/** CCR-29: partner adapters registered from keys (e.g. BlindPay sandbox). */
 	liveProviderIds?: string[];
 	/** True when createApiRuntime selected FP_ANCHOR_MODE=1. */
 	anchorMode?: boolean;

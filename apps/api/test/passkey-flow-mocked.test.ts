@@ -76,6 +76,8 @@ let t: Awaited<ReturnType<typeof startTestServer>>;
 let key: string;
 
 beforeAll(async () => {
+	// Dozens of $1,000 claims for one organisation: above the default 24-hour limit.
+	process.env.FP_LIMIT_DAILY_USD = "off";
 	t = await startTestServer();
 	key = (await t.newOrg("Passkey Flow")).key;
 }, 180_000);

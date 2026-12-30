@@ -19,6 +19,7 @@ import {
 	isSolanaAddress,
 } from "@flexipay/adapter-solana";
 import { ApiError } from "../errors.ts";
+import { assertNotHeld, assertWalletsAllowed } from "../compliance/index.ts";
 import {
 	completeSolanaTransferSettle,
 	DuplicateSolanaEvidenceError,
@@ -255,6 +256,8 @@ export const solanaRoutes: RouteDef<any, any>[] = [
 			const legs = payment.legs as PaymentLegRow[];
 			const settle = legs.find((l) => l.kind === "settle");
 			const cfg = getSolanaRuntimeConfig();
+			// No transfer instructions for a held payment.
+			if (payment.status === "processing") await assertNotHeld(ctx.db, payment.id);
 
 			const direct = isDirectSolanaSettleWaiting({
 				delivery: payment.delivery,
@@ -263,6 +266,11 @@ export const solanaRoutes: RouteDef<any, any>[] = [
 			if (direct) {
 				assertSettleWaiting(settle);
 				const treasury = solanaSettleTreasury();
+				await assertWalletsAllowed(ctx.db, [treasury], {
+					context: "solana_intent",
+					organizationId: ctx.org.id,
+					paymentId: payment.id,
+				});
 				const assetCode = assetForSolanaSettleRail(settle!.rail);
 				if (!assetCode) {
 					throw new ApiError(
@@ -324,6 +332,11 @@ export const solanaRoutes: RouteDef<any, any>[] = [
 				);
 			}
 			assertSettleWaiting(settle);
+			await assertWalletsAllowed(ctx.db, [destination.address], {
+				context: "solana_intent",
+				organizationId: ctx.org.id,
+				paymentId: payment.id,
+			});
 			const intentAt = await ensureSolanaIntentIssuedAt(ctx.db, payment.id);
 			const asset = assetForCode(cfg, payment.quote.receiveCurrency);
 			const amount = solanaTransferAmountMinor(

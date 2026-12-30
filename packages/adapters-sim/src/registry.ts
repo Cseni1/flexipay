@@ -29,7 +29,7 @@ export function createSimProviders(config: FlexiPayConfig): SimProviders {
 
 	for (const row of config.providers) {
 		if (!row.simulated) continue
-		// CCR-29: a partner row (BlindPay, Tazapay sandbox) is served by @flexipay/adapters-live.
+		// CCR-29: a partner row (e.g. BlindPay sandbox) is served by @flexipay/adapters-live.
 		if (row.implementation && row.implementation !== "sim") continue
 		const override = newOverride()
 		overrides.set(row.id, override)

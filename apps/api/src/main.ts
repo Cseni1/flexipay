@@ -11,6 +11,7 @@ import { createApiRuntime } from "./runtime.ts";
 import { startProviderPoller } from "./ops/provider-poller.ts";
 import { assertLiveMoneyStartup } from "./live/startup.ts";
 import { initMonitoring } from "./monitoring.ts";
+import { startSanctionsRefresher } from "./compliance/sanctions-list.ts";
 
 assertLiveMoneyStartup(process.env);
 
@@ -55,6 +56,9 @@ const app = createApp({
 });
 const port = Number(process.env.PORT ?? 8788);
 app.listen(port, () => console.log(`FlexiPay API listening on :${port}`));
+
+// Sanctions lists: load now if missing, then refresh daily.
+if (process.env.FP_SANCTIONS_AUTO_REFRESH !== "0") startSanctionsRefresher(db);
 
 // CCR-29: partner legs finish later; resume those payments in the background.
 if (runtime.liveProviderIds && runtime.liveProviderIds.length > 0) {

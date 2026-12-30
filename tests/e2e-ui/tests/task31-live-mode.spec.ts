@@ -56,7 +56,7 @@ async function mockMainnet(page: Page) {
 							collect: ["sim_bank_us_ach"],
 							convert: ["sim_fx"],
 							settle: ["solana_usdc"],
-							payout: ["tazapay_sandbox"],
+							payout: ["due_sandbox"],
 						},
 					},
 				],
@@ -77,7 +77,7 @@ test.describe("TASK 31 live mode", () => {
 			const quote = quoteFixture()
 			quote.route = quote.route.map((leg) =>
 				leg.kind === "payout"
-					? { ...leg, providerId: "tazapay_sandbox", rail: "tazapay_sandbox" }
+					? { ...leg, providerId: "due_sandbox", rail: "due_sandbox" }
 					: leg,
 			)
 			await route.fulfill({ json: quote })
@@ -123,7 +123,7 @@ test.describe("TASK 31 live mode", () => {
 		)
 		await expect(page.getByTestId("live-confirm-fees")).not.toHaveText("—")
 		await expect(page.getByTestId("live-confirm-receive")).toContainText("PHP")
-		await expect(page.getByTestId("live-confirm-partner")).toHaveText("Tazapay")
+		await expect(page.getByTestId("live-confirm-partner")).toHaveText("Due")
 		await expect(page.getByTestId("solana-pay-send")).toHaveAttribute(
 			"data-sign-locked",
 			"true",

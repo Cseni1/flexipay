@@ -48,13 +48,13 @@ describe("bankDetails", () => {
 	test("friendly payout error lists missing bank fields in plain English", () => {
 		assert.equal(
 			friendlyPayoutLegError(
-				"Tazapay beneficiary for endpoint ep_1 is missing bankName, swiftCode; required_bank_fields: bank_name",
+				"Due beneficiary for endpoint ep_1 is missing bankName, swiftCode; required_bank_fields: bank_name",
 			),
 			"The bank needs: Bank name, SWIFT/BIC",
 		)
 		assert.equal(
 			friendlyPayoutLegError(
-				"Tazapay beneficiary for endpoint ep_1 is missing swiftCode; required_bank_codes: swift_code",
+				"Due beneficiary for endpoint ep_1 is missing swiftCode; required_bank_codes: swift_code",
 			),
 			"The bank needs: SWIFT/BIC",
 		)

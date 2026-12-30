@@ -204,17 +204,13 @@ describe("destinations", () => {
 describe("sandbox payout lists", () => {
 	const corridors = [
 		corridor(["GB", "GBP"], ["PH", "PHP"], {
-			payoutProviders: [
-				"sim_ewallet_ph",
-				"tazapay_sandbox",
-				"blindpay_sandbox",
-			],
+			payoutProviders: ["sim_ewallet_ph", "due_sandbox", "blindpay_sandbox"],
 		}),
 		corridor(["US", "USD"], ["PH", "PHP"], {
 			payoutProviders: ["blindpay_sandbox"],
 		}),
 		corridor(["DE", "EUR"], ["PH", "PHP"], {
-			payoutProviders: ["tazapay_sandbox"],
+			payoutProviders: ["due_sandbox"],
 		}),
 		corridor(["GB", "GBP"], ["PH", "USD"], {
 			payoutProviders: ["other_sandbox"],
@@ -224,7 +220,7 @@ describe("sandbox payout lists", () => {
 		}),
 		corridor(["GB", "GBP"], ["KE", "KES"]),
 		corridor(["GB", "GBP"], ["AR", "ARS"], {
-			payoutProviders: ["tazapay_sandbox"],
+			payoutProviders: ["due_sandbox"],
 		}),
 	]
 
@@ -238,9 +234,9 @@ describe("sandbox payout lists", () => {
 		assert.deepEqual(ph?.from, ["GBP", "USD", "EUR"])
 		assert.deepEqual(
 			ph?.partners.map((p) => p.id),
-			["blindpay_sandbox", "other_sandbox", "tazapay_sandbox"],
+			["blindpay_sandbox", "due_sandbox", "other_sandbox"],
 		)
-		assert.equal(ph?.partners[2]?.name, "Tazapay")
+		assert.equal(ph?.partners[1]?.name, "Due")
 		assert.equal(ph?.name, "Philippines")
 	})
 
@@ -271,14 +267,14 @@ describe("summarizeCorridor", () => {
 			regulationNote: "n",
 			simulated: false,
 			settleRails: ["solana_tgbp"],
-			payoutProviders: ["tazapay_sandbox"],
+			payoutProviders: ["due_sandbox"],
 		})
 		assert.deepEqual(summary.allowedDestinationTypes, [
 			"bank_account",
 			"crypto_custodial",
 		])
 		assert.deepEqual(summary.settleRails, ["solana_tgbp"])
-		assert.deepEqual(summary.payoutProviders, ["tazapay_sandbox"])
+		assert.deepEqual(summary.payoutProviders, ["due_sandbox"])
 		assert.equal(summary.simulated, false)
 
 		const bare = summarizeCorridor({

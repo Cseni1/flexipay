@@ -159,7 +159,6 @@ describe("route table invariants", () => {
 						// CCR-52: aggregate counts only, no identifiers.
 						r.path === "/v1/stats/solana" ||
 						r.path === "/v1/webhooks/blindpay" ||
-					r.path === "/v1/webhooks/tazapay" ||
 						r.path.startsWith("/v1/claims/{token}"),
 					`${label(r)} is public; add it here only on purpose`,
 				).toBe(true);
@@ -286,6 +285,14 @@ const CROSS_ORG: Record<string, { path: () => string; body?: unknown }> = {
 		path: () => `/v1/payments/${owned.payment}/solana-swap/confirm`,
 		body: { walletAddress: "1".repeat(32), signature: SIG },
 	},
+	"POST /v1/ops/compliance/holds/{id}/release": {
+		path: () => `/v1/ops/compliance/holds/${owned.payment}/release`,
+		body: {},
+	},
+	"POST /v1/ops/compliance/holds/{id}/refuse": {
+		path: () => `/v1/ops/compliance/holds/${owned.payment}/refuse`,
+		body: {},
+	},
 	"GET /v1/batches/{id}": { path: () => `/v1/batches/${owned.batch}` },
 	"GET /v1/payment-requests/{id}": { path: () => `/v1/payment-requests/${owned.paymentRequest}` },
 	"POST /v1/api-keys/{id}/revoke": { path: () => `/v1/api-keys/${owned.apiKey}/revoke`, body: {} },
@@ -351,7 +358,8 @@ describe("another organization's resource → 404", () => {
 });
 
 describe("operator routes (/v1/ops/*)", () => {
-	const opsRoutes = ROUTES.filter((r) => r.path.startsWith("/v1/ops/"));
+	// Routes that act on one hold are covered above and in compliance-holds.test.ts.
+	const opsRoutes = ROUTES.filter((r) => r.path.startsWith("/v1/ops/") && !/\{\w+\}/.test(r.path));
 
 	it("exist", () => {
 		expect(opsRoutes.length).toBeGreaterThan(0);
@@ -387,8 +395,7 @@ describe("strict bodies: unknown fields → 400 validation_error", () => {
 	const posts = ROUTES.filter(
 		(r) =>
 			r.method === "post" &&
-			r.path !== "/v1/webhooks/blindpay" &&
-			r.path !== "/v1/webhooks/tazapay",
+			r.path !== "/v1/webhooks/blindpay",
 	);
 
 	function credentialsFor(r: RouteDef<any, any>): Record<string, string> {

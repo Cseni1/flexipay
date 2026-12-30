@@ -141,14 +141,12 @@ describe("quoteSavingStore (session storage)", () => {
 		const saving = rememberSavingFromQuote({
 			id: "q2",
 			expectedReceive: { amount: "1000", currency: "PHP" },
-			alternatives: [
-				alt(plannedLeg("payout", "tazapay_sandbox", "900", "PHP")),
-			],
+			alternatives: [alt(plannedLeg("payout", "due_sandbox", "900", "PHP"))],
 		} as unknown as Quote)
 		assert.deepEqual(saving, {
 			amount: "100",
 			currency: "PHP",
-			nextBestLabel: "Tazapay",
+			nextBestLabel: "Due",
 		})
 		assert.deepEqual(lookupStoredSaving({ quoteId: "q2" }), saving)
 	})
@@ -222,7 +220,7 @@ describe("aggregatorSaving edge cases", () => {
 					// A trailing non-payout leg still provides the receive amount.
 					plannedLeg("convert", "sim_fx", "950", "PHP"),
 				),
-				alt(plannedLeg("payout", "tazapay_sandbox", "900", "PHP")),
+				alt(plannedLeg("payout", "due_sandbox", "900", "PHP")),
 			],
 		} as unknown as Quote)
 		assert.deepEqual(saving, {
@@ -470,10 +468,10 @@ describe("pollRules / providerNames / whyThisRoute / tillAmount", () => {
 		const quote = {
 			route: [
 				plannedLeg("collect", "sim_bank_gb", "1000", "GBP"),
-				plannedLeg("payout", "tazapay_sandbox", "70000", "PHP", false),
+				plannedLeg("payout", "due_sandbox", "70000", "PHP", false),
 			],
 			alternatives: [
-				alt(plannedLeg("payout", "tazapay_sandbox", "69000", "PHP")),
+				alt(plannedLeg("payout", "due_sandbox", "69000", "PHP")),
 				alt(plannedLeg("payout", "blindpay_sandbox", "68000", "PHP")),
 				alt(plannedLeg("payout", "blindpay_sandbox", "67000", "PHP")),
 			],

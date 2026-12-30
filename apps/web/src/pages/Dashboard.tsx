@@ -246,16 +246,11 @@ export default function Dashboard() {
 
 /** Demo roadmap: only items the founder has confirmed; "working" means proven end to end on sandboxes. */
 const ROADMAP: ReadonlyArray<{ title: string; status: "working" | "soon" }> = [
-	{ title: "Quotes from pounds to 63 countries (Tazapay)", status: "working" },
 	{
 		title: "Compare partners and pick the route that delivers the most",
 		status: "working",
 	},
-	{
-		title:
-			"Bank payouts from dollars: Philippines (Tazapay), Brazil (BlindPay)",
-		status: "working",
-	},
+	{ title: "Bank payouts from dollars: Brazil (BlindPay)", status: "working" },
 	{ title: "Recipients with saved bank accounts", status: "working" },
 	{
 		title: "Take payment: till QR in tGBP (Solana devnet; phone test pending)",

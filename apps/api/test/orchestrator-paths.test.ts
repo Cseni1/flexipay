@@ -310,7 +310,7 @@ describe("leg failure after settlement (refund_vault)", () => {
 		const a = withProvider("sim_bank_ph_instapay", () => ({
 			execute: async () => {
 				executes += 1;
-				throw new ProviderError("insufficient_partner_balance", "Tazapay GBP balance too low for this payout");
+				throw new ProviderError("insufficient_partner_balance", "Partner GBP balance too low for this payout");
 			},
 		}));
 		const { paymentId } = await newPayment({ route: phPayoutRoute });

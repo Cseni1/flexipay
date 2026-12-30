@@ -24,7 +24,7 @@ const SAMPLE: CorridorSummary[] = [
 		regulationNote: "PH USD note",
 		simulated: true,
 		settleRails: ["stellar_usdc"],
-		payoutProviders: ["sim_ewallet_ph", "tazapay_sandbox"],
+		payoutProviders: ["sim_ewallet_ph", "due_sandbox"],
 	},
 	{
 		fromCountry: "GB",
@@ -36,7 +36,7 @@ const SAMPLE: CorridorSummary[] = [
 		regulationNote: "PH GBP note",
 		simulated: true,
 		settleRails: ["solana_tgbp"],
-		payoutProviders: ["tazapay_sandbox"],
+		payoutProviders: ["due_sandbox"],
 	},
 	{
 		fromCountry: "US",
@@ -68,7 +68,7 @@ const SAMPLE: CorridorSummary[] = [
 		recipientKinds: ["individual", "company"],
 		regulationNote: "KE GBP note",
 		simulated: true,
-		payoutProviders: ["tazapay_sandbox"],
+		payoutProviders: ["due_sandbox"],
 	},
 ]
 
@@ -82,7 +82,7 @@ describe("corridor destination mapping", () => {
 		])
 	})
 
-	test("names countries without a fixed label (CCR-31 Tazapay coverage)", () => {
+	test("names countries without a fixed label (CCR-31 wide coverage)", () => {
 		assert.equal(countryLabel("KE"), "Kenya")
 		assert.equal(countryLabel("VN"), "Vietnam")
 	})
@@ -189,21 +189,21 @@ describe("corridor destination mapping", () => {
 				toCountry: "MX",
 				fromCurrency: "USD",
 				fromCountry: "US",
-				payoutProviders: ["blindpay_sandbox", "tazapay_sandbox"],
+				payoutProviders: ["blindpay_sandbox", "due_sandbox"],
 			},
 			{
 				...SAMPLE[0]!,
 				toCountry: "MX",
 				fromCurrency: "GBP",
 				fromCountry: "GB",
-				payoutProviders: ["tazapay_sandbox"],
+				payoutProviders: ["due_sandbox"],
 			},
 			{
 				...SAMPLE[0]!,
 				toCountry: "KE",
 				fromCurrency: "GBP",
 				fromCountry: "GB",
-				payoutProviders: ["tazapay_sandbox"],
+				payoutProviders: ["due_sandbox"],
 			},
 			{
 				...SAMPLE[0]!,
@@ -221,7 +221,7 @@ describe("corridor destination mapping", () => {
 		assert.deepEqual(rows[1]!.from, ["GBP", "USD"])
 		assert.deepEqual(
 			rows[1]!.partners.map((p) => p.id),
-			["blindpay_sandbox", "tazapay_sandbox"],
+			["blindpay_sandbox", "due_sandbox"],
 		)
 	})
 })
