@@ -31,27 +31,20 @@ describe("API skeleton", () => {
     }
   });
 
-  it("serves the baseline corridors from config (CCR-26 GB-GB, CCR-30 GB-PH, CCR-31 GB to Tazapay countries)", async () => {
+  it("serves the corridors from config (CCR-26 GB-GB, CCR-30 GB-PH, partner-only corridors)", async () => {
     const res = await fetch(`${t.base}/v1/corridors`, { headers: auth(key) });
     expect(res.status).toBe(200);
     const { corridors } = await res.json();
     const ids = corridors.map((c: any) => `${c.from.country}-${c.to.country}`);
     expect(ids.slice(0, 6)).toEqual(["US-US", "US-PH", "GB-PH", "US-BR", "US-ZA", "GB-GB"]);
-    // CCR-31: GBP to 62 more countries through Tazapay's sandbox (bank accounts, tGBP settle); CCR-40 adds GB-US.
-    // CCR-50: Due joins some of them, so count partner-only payouts that include Tazapay.
-    const tazapay = corridors.filter(
-      (c: any) =>
-        c.from.country === "GB" &&
-        c.legsAvailable.payout.includes("tazapay_sandbox") &&
-        c.legsAvailable.payout.every((id: string) => id === "tazapay_sandbox" || id === "due_sandbox"),
+    // CCR-50: corridors only a partner sandbox pays.
+    const fromGbp = corridors.filter(
+      (c: any) => c.from.country === "GB" && c.legsAvailable.payout.join() === "due_sandbox",
     );
-    expect(tazapay).toHaveLength(63);
-    const withDue = tazapay.filter((c: any) => c.legsAvailable.payout.includes("due_sandbox"));
-    expect(withDue.map((c: any) => c.to.country).sort()).toEqual(["BR", "IN", "MX", "NG"]);
-    // CCR-40: dollars reach every Tazapay country too, plus BlindPay's Latin America.
-    const fromUsd = new Set(corridors.filter((c: any) => c.from.country === "US").map((c: any) => c.to.country));
-    for (const cc of ["KE", "GB", "FR", "IN", "MX", "CO", "AR", "BR", "PH", "ZA"]) expect(fromUsd.has(cc)).toBe(true);
-    expect(ids).toContain("GB-KE");
+    expect(fromGbp.map((c: any) => c.to.country).sort()).toEqual(["BR", "IN", "MX", "NG"]);
+    const fromUsd = corridors.filter((c: any) => c.from.country === "US").map((c: any) => c.to.country);
+    expect(fromUsd.sort()).toEqual(["AR", "BR", "CO", "IN", "MX", "NG", "PH", "US", "ZA"]);
+    expect(ids).not.toContain("GB-KE");
     expect(new Set(ids).size).toBe(ids.length);
     const za = corridors.find((c: any) => c.to.country === "ZA");
     expect(za.cryptoLegAllowed).toEqual({ individual: false, company: false });

@@ -22,7 +22,7 @@ describe("the simulated providers", () => {
 
 	it("reports the config's capabilities, unchanged", () => {
 		const sim = fresh()
-		// Partner rows (implementation blindpay/tazapay, CCR-29) are served by adapters-live, not here.
+		// Partner rows (implementation e.g. blindpay, CCR-29) are served by adapters-live, not here.
 		for (const configRow of config.providers.filter(
 			(row) => !row.implementation || row.implementation === "sim",
 		)) {

@@ -17,7 +17,6 @@ import { eventRoutes } from "./routes/events.ts";
 import { opsRoutes } from "./routes/ops.ts";
 import { paymentRoutes } from "./routes/payments.ts";
 import { blindpayRoutes } from "./routes/blindpay.ts";
-import { tazapayRoutes } from "./routes/tazapay.ts";
 import { swapRoutes } from "./routes/swap.ts";
 import { statsRoutes } from "./routes/stats.ts";
 import { quoteRoutes } from "./routes/quotes.ts";
@@ -43,7 +42,6 @@ export const ROUTES: RouteDef<any, any>[] = [
 	...quoteRoutes,
 	...paymentRoutes,
 	...blindpayRoutes,
-	...tazapayRoutes,
 	...swapRoutes,
 	...statsRoutes,
 	...eventRoutes,

@@ -1060,7 +1060,7 @@ describe("partner legs and the vault lock (CCR-33)", () => {
 					health: () => p.health(),
 					quote: (req) => p.quote(req),
 					execute: async () => {
-						throw new ProviderError("unsupported", "Tazapay beneficiary failed (HTTP 400: Please provide a valid beneficiary name)");
+						throw new ProviderError("unsupported", "Partner beneficiary failed (HTTP 400: Please provide a valid beneficiary name)");
 					},
 					status: (ref) => p.status(ref),
 					reverse: (ref) => p.reverse(ref),

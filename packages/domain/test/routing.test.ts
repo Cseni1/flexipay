@@ -1167,7 +1167,7 @@ describe("CCR-26: GBP to tGBP corridor (solana_tgbp)", () => {
 })
 
 describe("CCR-43: exclude a partner when payout fields are missing", () => {
-	const keReqs = {
+	const ngReqs = {
 		detailKeys: ["accountNumber", "branchCode"],
 		localFields: [
 			"address.line1",
@@ -1176,15 +1176,15 @@ describe("CCR-43: exclude a partner when payout fields are missing", () => {
 			"address.postal_code",
 		],
 	}
-	const row = config.providers.find((p) => p.id === "tazapay_sandbox")
-	if (!row) throw new Error("tazapay_sandbox missing")
+	const row = config.providers.find((p) => p.id === "due_sandbox")
+	if (!row) throw new Error("due_sandbox missing")
 
-	function tazapay(): ProviderAdapter {
+	function duePartner(): ProviderAdapter {
 		return {
-			id: "tazapay_sandbox",
+			id: "due_sandbox",
 			capabilities(): ProviderCapabilities {
 				return {
-					providerId: "tazapay_sandbox",
+					providerId: "due_sandbox",
 					countries: [...row!.countries],
 					currencies: [...row!.currencies],
 					endpointTypes: [...row!.endpointTypes],
@@ -1193,10 +1193,10 @@ describe("CCR-43: exclude a partner when payout fields are missing", () => {
 					simulated: true,
 				}
 			},
-			payoutRequirements: async () => keReqs,
+			payoutRequirements: async () => ngReqs,
 			async quote(req: LegQuoteRequest) {
 				return {
-					providerId: "tazapay_sandbox",
+					providerId: "due_sandbox",
 					fee: { amount: "0", currency: req.amountIn.currency },
 					fxRate: req.amountIn.currency === req.outCurrency ? null : "1",
 					amountOut: { amount: req.amountIn.amount, currency: req.outCurrency },
@@ -1219,24 +1219,24 @@ describe("CCR-43: exclude a partner when payout fields are missing", () => {
 		}
 	}
 
-	function keDeps() {
+	function ngDeps() {
 		const base = deps()
-		const partner = tazapay()
+		const partner = duePartner()
 		return {
 			...base,
 			getProvider: (id: string) =>
-				id === "tazapay_sandbox" ? partner : base.getProvider(id),
+				id === "due_sandbox" ? partner : base.getProvider(id),
 		}
 	}
 
-	const keReq = (
+	const ngReq = (
 		payout?: CreateQuoteRequest["payout"],
 	): CreateQuoteRequest => ({
 		source: { type: "bank_account", currency: "GBP", country: "GB" },
 		destination: {
 			type: "bank_account",
-			currency: "KES",
-			country: "KE",
+			currency: "NGN",
+			country: "NG",
 			recipientKind: "individual",
 		},
 		amount: { side: "send", value: money("10000", "GBP") },
@@ -1245,49 +1245,49 @@ describe("CCR-43: exclude a partner when payout fields are missing", () => {
 		...(payout ? { payout } : {}),
 	})
 
-	it("drops Tazapay and names the missing address and branch code", async () => {
+	it("drops Due and names the missing address and branch code", async () => {
 		const result = await buildQuote(
-			keReq({ details: { accountNumber: "1234567890" } }),
-			keDeps(),
+			ngReq({ details: { accountNumber: "1234567890" } }),
+			ngDeps(),
 		)
 		expect(result.ok).toBe(false)
 		if (result.ok) return
 		const text = result.reasons.join(" ")
-		expect(text).toContain("tazapay_sandbox excluded")
+		expect(text).toContain("due_sandbox excluded")
 		expect(text).toContain("branchCode")
 		expect(text).toContain("address.line1")
 		expect(text).toContain("address.postal_code")
 	})
 
-	it("a quote without a payout profile keeps Tazapay (API clients, claim links)", async () => {
-		const result = await buildQuote(keReq(), keDeps())
+	it("a quote without a payout profile keeps Due (API clients, claim links)", async () => {
+		const result = await buildQuote(ngReq(), ngDeps())
 		expect(result.ok, result.ok ? "" : result.reasons.join(" | ")).toBe(true)
 		if (!result.ok) return
 		expect(
 			result.quote.route.find((l) => l.kind === "payout")?.providerId,
-		).toBe("tazapay_sandbox")
+		).toBe("due_sandbox")
 	})
 
-	it("quotes Tazapay once the address and branch code are on the payout profile", async () => {
+	it("quotes Due once the address and branch code are on the payout profile", async () => {
 		const result = await buildQuote(
-			keReq({
+			ngReq({
 				details: { accountNumber: "1234567890", branchCode: "01" },
 				address: {
 					line1: "1 Market Street",
 					city: "Nairobi",
 					state: "Nairobi",
 					postalCode: "00100",
-					country: "KE",
+					country: "NG",
 				},
 			}),
-			keDeps(),
+			ngDeps(),
 		)
 		expect(result.ok, result.ok ? "" : result.reasons.join(" | ")).toBe(true)
 		if (!result.ok) return
 		expect(
 			result.quote.route.find((l) => l.kind === "payout")?.providerId,
-		).toBe("tazapay_sandbox")
-		expect(result.quote.expectedReceive.currency).toBe("KES")
+		).toBe("due_sandbox")
+		expect(result.quote.expectedReceive.currency).toBe("NGN")
 	})
 })
 
