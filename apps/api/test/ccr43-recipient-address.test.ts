@@ -14,13 +14,13 @@ async function json(res: Response): Promise<any> {
 	}
 }
 
-function stubTazapay(api: Api): void {
+function stubPartner(api: Api): void {
 	const stub: ProviderAdapter = {
-		id: "tazapay_sandbox",
+		id: "due_sandbox",
 		capabilities: () => ({
-			providerId: "tazapay_sandbox",
-			countries: ["KE", "PH"],
-			currencies: ["KES", "PHP", "TGBP", "GBP"],
+			providerId: "due_sandbox",
+			countries: ["NG", "PH"],
+			currencies: ["NGN", "PHP", "TGBP", "GBP"],
 			endpointTypes: ["bank_account"],
 			legKinds: ["convert", "payout"],
 			limits: null,
@@ -36,7 +36,7 @@ function stubTazapay(api: Api): void {
 			],
 		}),
 		quote: async (req) => ({
-			providerId: "tazapay_sandbox",
+			providerId: "due_sandbox",
 			amountIn: req.amountIn,
 			amountOut:
 				req.amountIn.currency === req.outCurrency
@@ -58,8 +58,8 @@ function stubTazapay(api: Api): void {
 	};
 	const original = api.runtime.getProvider.bind(api.runtime);
 	api.runtime.getProvider = (id) =>
-		id === "tazapay_sandbox" ? stub : original(id);
-	api.runtime.liveProviderIds = ["tazapay_sandbox"];
+		id === "due_sandbox" ? stub : original(id);
+	api.runtime.liveProviderIds = ["due_sandbox"];
 }
 
 describe("CCR-43 recipient address", { timeout: 60_000 }, () => {
@@ -72,28 +72,28 @@ describe("CCR-43 recipient address", { timeout: 60_000 }, () => {
 					method: "POST",
 					headers: auth(key, { "idempotency-key": "addr-1" }),
 					body: JSON.stringify({
-						name: "Worker KE",
+						name: "Worker NG",
 						kind: "individual",
-						country: "KE",
+						country: "NG",
 						address: {
 							line1: "1 Market Street",
-							city: "Nairobi",
-							state: "Nairobi",
+							city: "Lagos",
+							state: "Lagos",
 							postalCode: "00100",
-							country: "KE",
+							country: "NG",
 						},
 					}),
 				}),
 			);
 			assert.equal(created.address.line1, "1 Market Street");
 			assert.equal(created.address.postalCode, "00100");
-			assert.equal(created.address.country, "KE");
+			assert.equal(created.address.country, "NG");
 			assert.equal(created.address.line2, null);
 
 			const listed = await json(
 				await fetch(`${api.base}/v1/recipients`, { headers: auth(key) }),
 			);
-			assert.equal(listed.recipients[0].address.city, "Nairobi");
+			assert.equal(listed.recipients[0].address.city, "Lagos");
 
 			const bare = await json(
 				await fetch(`${api.base}/v1/recipients`, {
@@ -114,11 +114,11 @@ describe("CCR-43 recipient address", { timeout: 60_000 }, () => {
 				body: JSON.stringify({
 					name: "Wrong",
 					kind: "individual",
-					country: "KE",
+					country: "NG",
 					address: {
 						line1: "1 Market Street",
-						city: "Nairobi",
-						state: "Nairobi",
+						city: "Lagos",
+						state: "Lagos",
 						postalCode: "00100",
 						country: "PH",
 					},
@@ -130,18 +130,18 @@ describe("CCR-43 recipient address", { timeout: 60_000 }, () => {
 		}
 	});
 
-	test("quote excludes Tazapay until the address and branch code are present", async () => {
+	test("quote excludes Due until the address and branch code are present", async () => {
 		const api = await startTestServer();
 		try {
-			stubTazapay(api);
+			stubPartner(api);
 			const { key } = await api.newOrg("CCR43 Quote");
 			const requirements = await json(
 				await fetch(
-					`${api.base}/v1/payout-requirements?country=KE&currency=KES`,
+					`${api.base}/v1/payout-requirements?country=NG&currency=NGN`,
 					{ headers: auth(key) },
 				),
 			);
-			assert.equal(requirements.providerId, "tazapay_sandbox");
+			assert.equal(requirements.providerId, "due_sandbox");
 			assert.equal(requirements.addressRequired, true);
 			assert.ok(requirements.detailKeys.includes("branchCode"));
 
@@ -153,8 +153,8 @@ describe("CCR-43 recipient address", { timeout: 60_000 }, () => {
 						source: { type: "bank_account", currency: "GBP", country: "GB" },
 						destination: {
 							type: "bank_account",
-							currency: "KES",
-							country: "KE",
+							currency: "NGN",
+							country: "NG",
 							recipientKind: "individual",
 						},
 						amount: { side: "send", value: { amount: "10000", currency: "GBP" } },
@@ -176,8 +176,8 @@ describe("CCR-43 recipient address", { timeout: 60_000 }, () => {
 					source: { type: "bank_account", currency: "GBP", country: "GB" },
 					destination: {
 						type: "bank_account",
-						currency: "KES",
-						country: "KE",
+						currency: "NGN",
+						country: "NG",
 						recipientKind: "individual",
 					},
 					amount: { side: "send", value: { amount: "10000", currency: "GBP" } },
@@ -187,10 +187,10 @@ describe("CCR-43 recipient address", { timeout: 60_000 }, () => {
 						details: { accountNumber: "1234567890", branchCode: "01" },
 						address: {
 							line1: "1 Market Street",
-							city: "Nairobi",
-							state: "Nairobi",
+							city: "Lagos",
+							state: "Lagos",
 							postalCode: "00100",
-							country: "KE",
+							country: "NG",
 						},
 					},
 				}),
@@ -199,7 +199,7 @@ describe("CCR-43 recipient address", { timeout: 60_000 }, () => {
 			assert.equal(quoted.status, 201, JSON.stringify(quote));
 			assert.equal(
 				quote.route.find((l: { kind: string }) => l.kind === "payout")?.providerId,
-				"tazapay_sandbox",
+				"due_sandbox",
 			);
 		} finally {
 			await api.stop();
@@ -209,7 +209,7 @@ describe("CCR-43 recipient address", { timeout: 60_000 }, () => {
 	test("CCR-48: payment create refuses a saved recipient missing partner fields", async () => {
 		const api = await startTestServer();
 		try {
-			stubTazapay(api);
+			stubPartner(api);
 			const { key } = await api.newOrg("CCR48 Create");
 			const post = (path: string, idem: string, body: unknown) =>
 				fetch(`${api.base}${path}`, {
@@ -221,8 +221,8 @@ describe("CCR-43 recipient address", { timeout: 60_000 }, () => {
 				source: { type: "bank_account", currency: "GBP", country: "GB" },
 				destination: {
 					type: "bank_account",
-					currency: "KES",
-					country: "KE",
+					currency: "NGN",
+					country: "NG",
 					recipientKind: "individual",
 				},
 				amount: { side: "send", value: { amount: "10000", currency: "GBP" } },
@@ -232,19 +232,19 @@ describe("CCR-43 recipient address", { timeout: 60_000 }, () => {
 					details: { accountNumber: "1234567890", branchCode: "01" },
 					address: {
 						line1: "1 Market Street",
-						city: "Nairobi",
-						state: "Nairobi",
+						city: "Lagos",
+						state: "Lagos",
 						postalCode: "00100",
-						country: "KE",
+						country: "NG",
 					},
 				},
 			};
 			const recipientWith = async (idem: string, address?: unknown) => {
 				const r = await json(
 					await post("/v1/recipients", `r-${idem}`, {
-						name: "Worker KE",
+						name: "Worker NG",
 						kind: "individual",
-						country: "KE",
+						country: "NG",
 						...(address ? { address } : {}),
 					}),
 				);
@@ -252,8 +252,8 @@ describe("CCR-43 recipient address", { timeout: 60_000 }, () => {
 					await post("/v1/endpoints", `e-${idem}`, {
 						recipientId: r.id,
 						type: "bank_account",
-						country: "KE",
-						currency: "KES",
+						country: "NG",
+						currency: "NGN",
 						network: null,
 						details: address
 							? { accountNumber: "1234567890", branchCode: "01" }

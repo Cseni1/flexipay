@@ -1213,11 +1213,6 @@
 	font-weight: 600;
 }
 
-.coverage-pill {
-	border-radius: 999px;
-	font-weight: 700;
-}
-
 /* ---------- Send: wide form, sticky price, no cut-off fields ---------- */
 .send-layout {
 	display: grid;

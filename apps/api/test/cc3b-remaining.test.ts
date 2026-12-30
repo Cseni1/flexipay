@@ -406,7 +406,7 @@ describe("claim links: fiat accept (CCR-17) and lazy expiry", () => {
 							const result = await target.execute(req);
 							return {
 								...result,
-								partnerRefs: { tazapay_beneficiary_id: "bnf_test" },
+								partnerRefs: { blindpay_bank_account_id: "ba_test" },
 							};
 						};
 					}
@@ -445,7 +445,7 @@ describe("claim links: fiat accept (CCR-17) and lazy expiry", () => {
 			where: { id: seen.endpointId },
 		});
 		expect(endpointRow.partnerRefs).toEqual({
-			tazapay_beneficiary_id: "bnf_test",
+			blindpay_bank_account_id: "ba_test",
 		});
 		const listed = await json<{ endpoints: { details: Record<string, string> }[] }>(
 			await get(key, `/v1/endpoints?recipientId=${r.id}`),

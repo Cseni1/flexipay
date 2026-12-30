@@ -5,7 +5,6 @@ import { loadConfig, type ProviderAdapter } from "@flexipay/domain";
 import {
 	BlindPayAdapter,
 	DueAdapter,
-	TazapayAdapter,
 	type FetchLike,
 } from "@flexipay/adapters-live";
 import { auth, startTestServer, type TestServer } from "./helpers.ts";
@@ -22,33 +21,6 @@ const reply = (status: number, data: unknown) => ({
 
 const fakePartnerApi: FetchLike = async (url) => {
 	const path = new URL(url).pathname;
-	if (path === "/v3/metadata/payout/bank")
-		return reply(200, {
-			status: "success",
-			message: "",
-			data: {
-				payout_methods: [
-					{
-						country: "PH",
-						currency: "PHP",
-						payout_type: "local",
-						required_bank_fields: ["account_number"],
-						required_bank_codes: [],
-					},
-				],
-			},
-		});
-	if (path === "/v3/balance")
-		return reply(200, {
-			status: "success",
-			message: "",
-			data: {
-				available: [
-					{ currency: "GBP", amount: "12345" },
-					{ currency: "USD", amount: "500" },
-				],
-			},
-		});
 	// CCR-50: Due channels (one BRL withdrawal channel is enough for health).
 	if (path === "/v1/channels")
 		return reply(200, [
@@ -73,23 +45,12 @@ beforeAll(async () => {
 		resolve(fileURLToPath(new URL("../../../config", import.meta.url))),
 	);
 	if (!loaded.ok) throw new Error("config invalid");
-	const tazapayRow = loaded.config.providers.find(
-		(p) => p.id === "tazapay_sandbox",
-	);
 	const blindpayRow = loaded.config.providers.find(
 		(p) => p.id === "blindpay_sandbox",
 	);
 	const dueRow = loaded.config.providers.find((p) => p.id === "due_sandbox");
-	if (!tazapayRow || !blindpayRow || !dueRow)
+	if (!blindpayRow || !dueRow)
 		throw new Error("partner rows missing");
-	const tazapay = new TazapayAdapter(tazapayRow, {
-		apiKey: "tz_key_not_for_responses",
-		apiSecret: "tz_secret_not_for_responses",
-		sandboxBeneficiaryId: "bnf_sandbox_not_for_responses",
-		liveApproved: false,
-		lowBalanceAlert: 0n,
-		fetch: fakePartnerApi,
-	});
 	const blindpay = new BlindPayAdapter(blindpayRow, {
 		apiKey: "bp_key_not_for_responses",
 		instanceId: "in_ccr35",
@@ -104,14 +65,12 @@ beforeAll(async () => {
 		fetch: fakePartnerApi,
 	});
 	const adapters = new Map<string, ProviderAdapter>([
-		["tazapay_sandbox", tazapay],
 		["blindpay_sandbox", blindpay],
 		["due_sandbox", due],
 	]);
 	const original = s.runtime.getProvider;
 	s.runtime.getProvider = (id) => adapters.get(id) ?? original(id);
 	s.runtime.liveProviderIds = [
-		"tazapay_sandbox",
 		"blindpay_sandbox",
 		"due_sandbox",
 	];
@@ -134,14 +93,14 @@ describe("GET /v1/ops/partners", () => {
 		).toBe(401);
 	});
 
-	it("is 404 for a customer org that is not an operator (FlexiPay balances stay private)", async () => {
+	it("is 404 for a customer org that is not an operator (partner status stays private)", async () => {
 		const { key: customerKey } = await s.newOrg("ordinary-customer");
 		const r = await fetch(`${s.base}/v1/ops/partners`, { headers: auth(customerKey) });
 		expect(r.status).toBe(404);
-		expect(await r.text()).not.toContain("balances");
+		expect(await r.text()).not.toContain("due_sandbox");
 	});
 
-	it("returns partner mode, health, Tazapay balances, BlindPay instance type and Due", async () => {
+	it("returns partner mode, health, BlindPay instance type and Due", async () => {
 		const r = await fetch(`${s.base}/v1/ops/partners`, {
 			headers: auth(key),
 		});
@@ -149,19 +108,8 @@ describe("GET /v1/ops/partners", () => {
 		const body = (await r.json()) as {
 			partners: Array<Record<string, unknown>>;
 		};
-		expect(body.partners).toHaveLength(3);
-		const tazapay = body.partners.find((p) => p.id === "tazapay_sandbox");
+		expect(body.partners).toHaveLength(2);
 		const blindpay = body.partners.find((p) => p.id === "blindpay_sandbox");
-		expect(tazapay).toEqual({
-			id: "tazapay_sandbox",
-			label: "Tazapay",
-			mode: "sandbox",
-			health: "up",
-			balances: [
-				{ currency: "GBP", amount: 12345 },
-				{ currency: "USD", amount: 500 },
-			],
-		});
 		expect(blindpay).toEqual({
 			id: "blindpay_sandbox",
 			label: "BlindPay",
@@ -177,13 +125,9 @@ describe("GET /v1/ops/partners", () => {
 		});
 		const text = JSON.stringify(body);
 		for (const secret of [
-			"tz_key_not_for_responses",
-			"tz_secret_not_for_responses",
-			"bnf_sandbox_not_for_responses",
 			"bp_key_not_for_responses",
 			"due_key_not_for_responses",
 			"acct_not_for_responses",
-			"account_number",
 		])
 			expect(text).not.toContain(secret);
 	});

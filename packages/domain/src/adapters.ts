@@ -53,7 +53,7 @@ export interface EndpointRef {
   recipientKind?: "individual" | "company";
   /** Recipient postal address (CCR-43). */
   recipientAddress?: RecipientAddress;
-  /** Partner references persisted on the endpoint, e.g. Tazapay or BlindPay ids. */
+  /** Partner references persisted on the endpoint, e.g. BlindPay ids. */
   partnerRefs?: Record<string, string>;
 }
 

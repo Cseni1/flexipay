@@ -1,6 +1,5 @@
 import type { FlexiPayConfig, ProviderAdapter } from "@flexipay/domain"
 import { BlindPayAdapter } from "./blindpay.ts"
-import { TazapayAdapter } from "./tazapay.ts"
 import {
 	DUE_PRODUCTION_BASE_URL,
 	DUE_SANDBOX_BASE_URL,
@@ -27,7 +26,6 @@ export {
 	type BlindPaySandboxAccount,
 	type UploadFetch,
 } from "./blindpay.ts"
-export { TazapayAdapter, type TazapayOptions } from "./tazapay.ts"
 export {
 	DueAdapter,
 	DUE_PRODUCTION_BASE_URL,
@@ -101,33 +99,6 @@ export function createLiveProviders(
 							? { customerId, bankAccountId, walletId }
 							: null,
 					liveApproved: env.FP_BLINDPAY_LIVE_APPROVED === "1",
-					fetch: opts.fetch,
-				}),
-			)
-		} else if (row.implementation === "tazapay") {
-			const apiKey = value(env, "TAZAPAY_API_KEY")
-			const apiSecret = value(env, "TAZAPAY_API_SECRET")
-			const lowBalance = value(env, "TAZAPAY_LOW_BALANCE_ALERT")
-			if (!apiKey || !apiSecret) {
-				skipped.push(row.id)
-				continue
-			}
-			providers.set(
-				row.id,
-				new TazapayAdapter(row, {
-					apiKey,
-					apiSecret,
-					baseUrl: value(env, "TAZAPAY_BASE_URL"),
-					sandboxBeneficiaryId:
-						value(env, "TAZAPAY_SANDBOX_BENEFICIARY_ID") ?? null,
-					beneficiaryEmail: value(env, "TAZAPAY_BENEFICIARY_EMAIL"),
-					purposeCode: value(env, "TAZAPAY_PURPOSE_CODE"),
-					defaultHoldingCurrency: value(env, "TAZAPAY_HOLDING_CURRENCY"),
-					lowBalanceAlert:
-						lowBalance && /^\d+$/.test(lowBalance)
-							? BigInt(lowBalance)
-							: undefined,
-					liveApproved: env.FP_TAZAPAY_LIVE_APPROVED === "1",
 					fetch: opts.fetch,
 				}),
 			)

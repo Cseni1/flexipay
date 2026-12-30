@@ -17,7 +17,7 @@ export interface OrchestratorAdapters {
 	 */
 	defaultClaimDestination?: string;
 	/**
-	 * CCR-33: partner providers (BlindPay, Tazapay). A partner payout cannot be undone, so the
+	 * CCR-33: partner providers (e.g. BlindPay). A partner payout cannot be undone, so the
 	 * vault lock is released before money is handed to a partner, not after it finishes.
 	 */
 	partnerProviderIds?: ReadonlySet<string>;

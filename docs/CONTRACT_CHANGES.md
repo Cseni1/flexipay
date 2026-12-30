@@ -967,3 +967,12 @@ generated from the route table.
 - Built only when `RIPIO_CLIENT_ID` and `RIPIO_CLIENT_SECRET` are set; production refused unless `FP_RIPIO_LIVE_APPROVED=1`.
 - Not listed in any corridor yet, so routing is unchanged.
 - Open: USDC bridge from Solana to Base, travel-rule declaration (MXN, BRL), per-recipient Ripio customer and KYC, persisting the order's funding details.
+
+## CCR-54 (builder, 30 Dec 2026): Tazapay removed
+
+- The Tazapay adapter, `implementation: "tazapay"`, the `tazapay_sandbox` provider row, `POST /v1/webhooks/tazapay` and every `TAZAPAY_*` / `FP_TAZAPAY_LIVE_APPROVED` env name are gone. Earlier entries that mention Tazapay are history.
+- `GET /v1/ops/partners` no longer returns `balances` (only Tazapay had them).
+- 116 corridors that had no payout provider without Tazapay are removed, so a quote for one answers `not_eligible` ("No corridor from X to Y"). Remaining cross-border: GB to BR, IN, MX, NG, PH; US to AR, BR, CO, IN, MX, NG, PH, ZA.
+- Where we pay no longer shows the static country list (`coverage.json` came from Tazapay metadata); it shows only what `GET /v1/corridors` returns.
+- Old rows that name `tazapay_sandbox` stay in the database. An unfinished leg on it is handled as an unregistered provider (CCR-14 retry or refund).
+- No migration.

@@ -1,8 +1,7 @@
 name: Nightly live check
 
 # Real browser against the live site, live API and partner sandboxes, every night and on demand.
-# Needs repository secrets FP_QA_EMAIL and FP_QA_PASSWORD (the live QA account). The payout test
-# creates one real sandbox payment per run.
+# Needs repository secrets FP_QA_EMAIL and FP_QA_PASSWORD (the live QA account). Read-only: no payment is created.
 on:
   schedule:
     - cron: "17 5 * * *" # 05:17 UTC daily
@@ -25,9 +24,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
         working-directory: tests/e2e-ui
       - name: Live read-only suite
-        run: npm exec --workspace @flexipay/ui-e2e -- playwright test --config=../e2e-live/playwright.config.ts --grep-invert "Live payout"
-      - name: Live payout (one sandbox payment)
-        run: npm run test:live:payout
+        run: npm exec --workspace @flexipay/ui-e2e -- playwright test --config=../e2e-live/playwright.config.ts
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
