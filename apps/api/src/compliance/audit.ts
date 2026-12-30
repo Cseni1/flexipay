@@ -51,7 +51,8 @@ export async function recordComplianceEvent(
 			? createBrevoMailer(env.BREVO_API_KEY, env.BREVO_SENDER_EMAIL)
 			: null)
 	if (!to || !mailer) return
-	const key = `${event.kind}:${event.organizationId ?? ""}`
+	// One email per held payment; other alerts at most one per kind and customer per hour.
+	const key = `${event.kind}:${event.organizationId ?? ""}:${event.kind === "payment_held" ? event.paymentId : ""}`
 	const now = Date.now()
 	if (now - (sentAt.get(key) ?? 0) < EMAIL_THROTTLE_MS) return
 	sentAt.set(key, now)

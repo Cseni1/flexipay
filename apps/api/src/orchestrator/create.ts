@@ -7,7 +7,13 @@ import {
 	type PlannedLeg,
 } from "@flexipay/domain";
 import { z } from "zod";
-import { assertEndpointAllowed, captureTravelRule, withPaymentLimits } from "../compliance/index.ts";
+import {
+	assertCountriesAllowed,
+	assertEndpointAllowed,
+	captureTravelRule,
+	checkHold,
+	withPaymentLimits,
+} from "../compliance/index.ts";
 import { sendAmountOfStoredQuote } from "../live/limits.ts";
 import type { Db } from "../db.ts";
 import { newId, sha256Hex } from "../ids.ts";
@@ -107,6 +113,11 @@ export async function createPaymentFromQuote(
 		}
 	}
 
+	await assertCountriesAllowed(db, input.organizationId, [
+		recipient.country,
+		(quote.destination as { country?: string }).country,
+	]);
+
 	const paymentId = newId("pay");
 	const insert = () => db.payment.create({
 		data: {
@@ -155,6 +166,9 @@ export async function createPaymentFromQuote(
 		},
 	});
 	await emitPaymentEvent(db, input.organizationId, paymentId, "payment.created");
+
+	// A held payment is still created; it cannot be funded until the owner releases it.
+	await checkHold(db, paymentId);
 
 	let claimToken: string | undefined;
 	if (input.delivery === "claim_link") {

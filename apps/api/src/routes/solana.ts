@@ -19,7 +19,7 @@ import {
 	isSolanaAddress,
 } from "@flexipay/adapter-solana";
 import { ApiError } from "../errors.ts";
-import { assertWalletsAllowed } from "../compliance/index.ts";
+import { assertNotHeld, assertWalletsAllowed } from "../compliance/index.ts";
 import {
 	completeSolanaTransferSettle,
 	DuplicateSolanaEvidenceError,
@@ -256,6 +256,8 @@ export const solanaRoutes: RouteDef<any, any>[] = [
 			const legs = payment.legs as PaymentLegRow[];
 			const settle = legs.find((l) => l.kind === "settle");
 			const cfg = getSolanaRuntimeConfig();
+			// No transfer instructions for a held payment.
+			if (payment.status === "processing") await assertNotHeld(ctx.db, payment.id);
 
 			const direct = isDirectSolanaSettleWaiting({
 				delivery: payment.delivery,

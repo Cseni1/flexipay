@@ -1,7 +1,8 @@
 /** Hooks the rest of the API calls; everything else stays inside this folder. */
-import type { FxRate, Money } from "@flexipay/domain"
+import type { Corridor, FxRate, Money } from "@flexipay/domain"
 import type { Db } from "../db.ts"
 import { recordComplianceEvent } from "./audit.ts"
+import { configureHolds } from "./holds.ts"
 import {
 	assertPaymentLimits,
 	readPaymentLimits,
@@ -9,6 +10,12 @@ import {
 } from "./limits.ts"
 import { assertWalletsAllowed } from "./screening.ts"
 
+export {
+	assertCountriesAllowed,
+	assertNotHeld,
+	checkHold,
+	isPaymentHeld,
+} from "./holds.ts"
 export { assertPaymentLimits } from "./limits.ts"
 export { assertWalletsAllowed, type ScreeningContext } from "./screening.ts"
 export { captureTravelRule } from "./travel-rule.ts"
@@ -18,8 +25,10 @@ let fxRates: readonly FxRate[] | null = null
 /** Called by createApp: from then on every payment create is limit-checked. */
 export function configureCompliance(config: {
 	fxRates: readonly FxRate[]
+	corridors: readonly Corridor[]
 }): void {
 	readPaymentLimits()
+	configureHolds(config)
 	fxRates = config.fxRates
 }
 

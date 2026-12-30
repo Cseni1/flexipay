@@ -6,6 +6,7 @@
 import type { Db } from "../db.ts"
 import { ApiError } from "../errors.ts"
 import { recordComplianceEvent } from "./audit.ts"
+import { noteWalletsSeen } from "./holds.ts"
 import { normaliseAddress, SANCTIONS_SOURCES } from "./sanctions-list.ts"
 
 export const MAX_LIST_AGE_MS = 7 * 24 * 60 * 60 * 1000
@@ -78,6 +79,7 @@ export async function assertWalletsAllowed(
 		),
 	]
 	if (wallets.length === 0) return
+	await noteWalletsSeen(db, wallets)
 	const base = {
 		organizationId: ctx.organizationId,
 		paymentId: ctx.paymentId,

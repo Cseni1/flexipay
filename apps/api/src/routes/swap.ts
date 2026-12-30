@@ -7,7 +7,7 @@ import {
 import { JupiterError } from "@flexipay/adapters-live";
 import { isSolanaAddress } from "@flexipay/adapter-solana";
 import { ApiError } from "../errors.ts";
-import { assertWalletsAllowed } from "../compliance/index.ts";
+import { assertNotHeld, assertWalletsAllowed } from "../compliance/index.ts";
 import { defineRoute, type Ctx, type RouteDef } from "../routes.ts";
 import { getSolanaRuntimeConfig } from "../solana/runtime-config.ts";
 import {
@@ -78,6 +78,7 @@ export const swapRoutes: RouteDef<any, any>[] = [
 				organizationId: ctx.org?.id,
 				paymentId: params.id!,
 			});
+			await assertNotHeld(ctx.db, params.id!, { senderWallet: owner });
 			const deps = swapDeps();
 			const held = await deps.rpc.tokenBalance(owner, usdc.mint);
 			if (held >= required) {

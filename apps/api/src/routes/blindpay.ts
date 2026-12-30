@@ -24,6 +24,7 @@ import {
 } from "../blindpay/onboarding.ts";
 import { ApiError } from "../errors.ts";
 import {
+	assertNotHeld,
 	assertPaymentWalletsAllowed,
 	assertWalletsAllowed,
 	captureTravelRule,
@@ -132,6 +133,7 @@ async function prepareDelegation(
 		organizationId: orgId,
 		paymentId,
 	});
+	await assertNotHeld(ctx.db, paymentId, { senderWallet: ownerAddress });
 	if (payout.externalRef) {
 		throw new ApiError(
 			409,
@@ -337,6 +339,7 @@ export const blindpayRoutes: RouteDef<any, any>[] = [
 				);
 			}
 			await assertPaymentWalletsAllowed(ctx.db, payment.id, "blindpay_payout");
+			await assertNotHeld(ctx.db, payment.id);
 			await captureTravelRule(ctx.db, payment.id);
 			try {
 				const created = await blindPayAdapter(ctx).createSenderWalletPayout({

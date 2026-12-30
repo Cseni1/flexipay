@@ -569,3 +569,23 @@ model OriginatorProfile {
   country        String
   updatedAt      DateTime @updatedAt
 }
+
+/// A payment stopped by an automatic rule until the owner releases or refuses it.
+model ComplianceHold {
+  paymentId      String    @id
+  organizationId String
+  status         String // held | released | refused
+  /// Every rule that matched, e.g. ["structuring","country_high_risk:VN"].
+  reasons        Json
+  decidedAt      DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([status, createdAt])
+}
+
+/// When a wallet address was first screened or used.
+model WalletSeen {
+  address     String   @id
+  firstSeenAt DateTime @default(now())
+}

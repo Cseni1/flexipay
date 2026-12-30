@@ -15,7 +15,11 @@ import {
 	transitionLeg,
 	transitionPayment,
 } from "./persist.ts";
-import { assertWalletsAllowed, captureTravelRule } from "../compliance/index.ts";
+import {
+	assertWalletsAllowed,
+	captureTravelRule,
+	checkHold,
+} from "../compliance/index.ts";
 
 /**
  * CCR-24 + Lane B: accept a Solana destination (USDC or, CCR-26, TGBP) without vault release.
@@ -327,6 +331,11 @@ export async function completeSolanaTransferSettle(
 	if (!directSettle && payment.claimLink?.status !== "accepted") {
 		throw new Error("Solana destination must be accepted on the claim first");
 	}
+
+	// The sender is only known once the transfer is on-chain. A direct payment can still be held
+	// before the onward payout; a claim-link transfer went straight to the recipient, so there is
+	// nothing left to hold (the rules ran before the payer was given the address).
+	if (directSettle) await checkHold(db, paymentId, { senderWallet: opts.payer });
 
 	const reused = await db.leg.findFirst({
 		where: {

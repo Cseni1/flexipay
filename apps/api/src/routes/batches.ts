@@ -9,7 +9,10 @@ import type { Db } from "../db.ts";
 import { ApiError } from "../errors.ts";
 import { newId } from "../ids.ts";
 import { createPaymentFromQuote } from "../orchestrator/index.ts";
-import { assertPaymentLimits } from "../compliance/index.ts";
+import {
+	assertCountriesAllowed,
+	assertPaymentLimits,
+} from "../compliance/index.ts";
 import { sendAmountOfStoredQuote } from "../live/limits.ts";
 import { defineRoute, type RouteDef } from "../routes.ts";
 import { createQuoteForOrg } from "./quotes.ts";
@@ -104,6 +107,8 @@ export const batchRoutes: RouteDef<any, any>[] = [
 						`rows[${index}]: endpoint belongs to a different recipient`,
 					);
 				}
+				// Checked here as well so a blocked row does not leave the batch half created.
+				await assertCountriesAllowed(ctx.db, org.id, [recipient.country, endpoint.country]);
 				requests.push({
 					recipientId: recipient.id,
 					request: {

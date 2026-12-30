@@ -989,3 +989,12 @@ Promised to the tGBP partner before go-live (25 Jan 2027). Code: `apps/api/src/c
 - Where we pay no longer shows the static country list (`coverage.json` came from Tazapay metadata); it shows only what `GET /v1/corridors` returns.
 - Old rows that name `tazapay_sandbox` stay in the database. An unfinished leg on it is handled as an unregistered provider (CCR-14 retry or refund).
 - No migration.
+
+## Compliance controls: automatic holds (30 Dec 2026)
+
+- **Rules** (`apps/api/src/compliance/holds.ts`): structuring (3 payments of 90%+ of the per-payment limit within 72 h), a sender wallet first seen under 7 days ago sending USD 2,000 or more, and the recipient/payout country (FATF call for action: blocked; increased monitoring or outside the corridor list: held). Env names and defaults are in `.env.example`.
+- **A held payment** is created as usual but cannot move: `fund`, the Solana intent, the swap, BlindPay delegation/confirm, claim release and onward payout answer `409 payment_held` or stop. A blocked country is `422 country_blocked` and creates nothing.
+- **Limits of holding:** a sender wallet is only known at BlindPay delegation (nothing has moved) or once a Solana transfer is on-chain (a direct payment is held before the onward payout). Claim-link and till transfers go straight to the recipient and cannot be held after they happen.
+- **API (operators):** `GET /v1/ops/compliance` now lists `holds`; `POST /v1/ops/compliance/holds/{paymentId}/release` and `/refuse`. Refuse cancels an unfunded payment, refunds one FlexiPay's flow holds, or fails one where nothing moved. A released payment keeps its quoted amounts.
+- **Migration:** `20261230120000_compliance_holds` (additive; backfills known sender wallets). Apply it after `20261227120000_compliance_controls` and **before** deploying this code.
+- **Not covered:** passkey claim release relies on the payment never having been funded.
