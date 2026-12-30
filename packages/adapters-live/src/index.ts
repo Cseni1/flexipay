@@ -126,6 +126,10 @@ export function createLiveProviders(
 						(live ? DUE_PRODUCTION_BASE_URL : DUE_SANDBOX_BASE_URL),
 					senderWallet: value(env, "DUE_SENDER_WALLET"),
 					solanaRail: value(env, "DUE_SOLANA_RAIL"),
+					sourceNetwork:
+						value(env, "DUE_SOURCE_NETWORK") === "base" ? "base" : "solana",
+					baseRail: value(env, "DUE_BASE_RAIL"),
+					baseSenderWallet: value(env, "DUE_SENDER_WALLET_BASE"),
 					purposeCode: value(env, "DUE_PURPOSE_CODE"),
 					liveApproved: env.FP_DUE_LIVE_APPROVED === "1",
 					fetch: opts.fetch,

@@ -158,6 +158,7 @@ export default function Recipients() {
 		"solana",
 	)
 	const [endpointDetail, setEndpointDetail] = useState("")
+	const [walletProvider, setWalletProvider] = useState("")
 	const [bankDetails, setBankDetails] =
 		useState<BankDetailsForm>(EMPTY_BANK_DETAILS)
 	const [creatingEndpoint, setCreatingEndpoint] = useState(false)
@@ -363,7 +364,12 @@ export default function Recipients() {
 					network: isCrypto ? endpointNetwork : null,
 					details: isBank
 						? bankDetailsPayload(bankDetails)
-						: { [detailKeyFor(endpointType)]: detail },
+						: {
+								[detailKeyFor(endpointType)]: detail,
+								...(endpointType === "ewallet" && walletProvider.trim()
+									? { bankCode: walletProvider.trim() }
+									: {}),
+							},
 					simulated: true,
 				},
 				`endpoint-${globalThis.crypto.randomUUID()}`,
@@ -372,6 +378,7 @@ export default function Recipients() {
 			if (controller.signal.aborted) return
 			setEndpoints((current) => [created, ...current])
 			setEndpointDetail("")
+			setWalletProvider("")
 			setBankDetails(EMPTY_BANK_DETAILS)
 		} catch (cause) {
 			if (controller.signal.aborted) return
@@ -808,6 +815,16 @@ export default function Recipients() {
 												autoComplete="off"
 											/>
 										)}
+										{endpointType === "ewallet" ? (
+											<TextField
+												label="Wallet provider (for example GCash)"
+												value={walletProvider}
+												onChange={(event) =>
+													setWalletProvider(event.target.value)
+												}
+												autoComplete="off"
+											/>
+										) : null}
 										{endpointError ? (
 											<Notice tone="warning">{endpointError}</Notice>
 										) : null}

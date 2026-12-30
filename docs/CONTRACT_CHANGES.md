@@ -1004,3 +1004,24 @@ Promised to the tGBP partner before go-live (25 Jan 2027). Code: `apps/api/src/c
 - `FP_FEE_WALLET`; new `POST /v1/payments/{id}/solana/transaction`; public `GET/POST /v1/solana/pay/{id}`; intent adds `feeWallet`, `feeAmount`, `buildOnServer`, `partnerDeposit`, and `recipient` may be absent; optional `DepositOrderProvider` adapter interface.
 - Mainnet refuses the treasury and FlexiPay-funded partner payouts. Design and open items: `docs/NON_CUSTODIAL.md`.
 
+
+## CCR-55 (builder, 30 Dec 2026): Due payout channels, mobile wallets and Base as a source (sandbox)
+
+- `due_sandbox` serves 50 countries and 27 payout currencies, bank accounts and
+  mobile wallets; 89 corridors added (`config/corridors.json`). Rails and what
+  is left off: `docs/COVERAGE.md`.
+- `due_sandbox` no longer serves Brazil (no endorsement). GB to BR is removed;
+  US to BR stays on BlindPay. VND corridors take company recipients only.
+- Bangladesh, Pakistan, Nepal, Egypt and Morocco are refused in the adapter
+  (founder policy) and have no corridor.
+- Currencies added: BOB, DOP, SAR, SLE, TZS, XOF (0 decimals), ZMW. Their
+  simulated FX rates are placeholders.
+- E-wallet endpoint details are `{ phoneNumber, bankCode? }`; `bankCode` is the
+  wallet provider.
+- `GET /v1/payout-requirements` takes an optional `type` (`bank_account` or
+  `ewallet`), and adapters' `payoutRequirements` receives it.
+- New env: `DUE_SOURCE_NETWORK` (`solana` default, or `base`), `DUE_BASE_RAIL`,
+  `DUE_SENDER_WALLET_BASE`.
+- Due addresses are sent with an alpha-3 country and an ISO 3166-2 state.
+- Script: `scripts/sandbox/due-payout.ts` (GBP-funded sandbox payout).
+- No migration.

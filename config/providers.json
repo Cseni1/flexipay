@@ -325,25 +325,91 @@
       "id": "due_sandbox",
       "kind": "bank",
       "countries": [
-        "BR",
-        "MX",
+        "AE",
+        "AT",
+        "AU",
+        "BE",
+        "BF",
+        "BG",
+        "BJ",
+        "BO",
+        "CA",
+        "CI",
+        "CL",
         "CO",
+        "CY",
+        "DE",
+        "DK",
+        "DO",
+        "EE",
+        "ES",
+        "FI",
+        "FR",
+        "GB",
+        "GR",
+        "HK",
+        "HR",
+        "ID",
+        "IE",
         "IN",
+        "IT",
+        "LT",
+        "LU",
+        "LV",
+        "MT",
+        "MX",
+        "MY",
         "NG",
-        "PH"
+        "NL",
+        "NO",
+        "PH",
+        "PT",
+        "SA",
+        "SI",
+        "SK",
+        "SL",
+        "SN",
+        "TH",
+        "TZ",
+        "UG",
+        "US",
+        "VN",
+        "ZM"
       ],
       "currencies": [
         "USDC",
         "TGBP",
-        "BRL",
-        "MXN",
+        "AED",
+        "AUD",
+        "BOB",
+        "CAD",
+        "CLP",
         "COP",
+        "DKK",
+        "DOP",
+        "EUR",
+        "GBP",
+        "HKD",
+        "IDR",
         "INR",
+        "MXN",
+        "MYR",
         "NGN",
-        "PHP"
+        "NOK",
+        "PHP",
+        "SAR",
+        "SLE",
+        "THB",
+        "TZS",
+        "UGX",
+        "USD",
+        "VND",
+        "XOF",
+        "ZMW"
       ],
       "endpointTypes": [
-        "bank_account"
+        "bank_account",
+        "ewallet"
       ],
       "legKinds": [
         "convert",
@@ -1510,6 +1576,186 @@
       "from": "COP",
       "to": "USD",
       "rate": "0.0002564",
+      "placeholder": true
+    },
+    {
+      "from": "USDC",
+      "to": "XOF",
+      "rate": "620.0000000",
+      "placeholder": true
+    },
+    {
+      "from": "XOF",
+      "to": "USD",
+      "rate": "0.0016129",
+      "placeholder": true
+    },
+    {
+      "from": "TGBP",
+      "to": "XOF",
+      "rate": "861.1961820",
+      "placeholder": true
+    },
+    {
+      "from": "XOF",
+      "to": "GBP",
+      "rate": "0.0011612",
+      "placeholder": true
+    },
+    {
+      "from": "USDC",
+      "to": "BOB",
+      "rate": "11.6000000",
+      "placeholder": true
+    },
+    {
+      "from": "BOB",
+      "to": "USD",
+      "rate": "0.0862069",
+      "placeholder": true
+    },
+    {
+      "from": "TGBP",
+      "to": "BOB",
+      "rate": "16.1127028",
+      "placeholder": true
+    },
+    {
+      "from": "BOB",
+      "to": "GBP",
+      "rate": "0.0620628",
+      "placeholder": true
+    },
+    {
+      "from": "USDC",
+      "to": "DOP",
+      "rate": "60.0000000",
+      "placeholder": true
+    },
+    {
+      "from": "DOP",
+      "to": "USD",
+      "rate": "0.0166667",
+      "placeholder": true
+    },
+    {
+      "from": "TGBP",
+      "to": "DOP",
+      "rate": "83.3415660",
+      "placeholder": true
+    },
+    {
+      "from": "DOP",
+      "to": "GBP",
+      "rate": "0.0119988",
+      "placeholder": true
+    },
+    {
+      "from": "USDC",
+      "to": "SAR",
+      "rate": "3.7500000",
+      "placeholder": true
+    },
+    {
+      "from": "SAR",
+      "to": "USD",
+      "rate": "0.2666667",
+      "placeholder": true
+    },
+    {
+      "from": "TGBP",
+      "to": "SAR",
+      "rate": "5.2088479",
+      "placeholder": true
+    },
+    {
+      "from": "SAR",
+      "to": "GBP",
+      "rate": "0.1919810",
+      "placeholder": true
+    },
+    {
+      "from": "USDC",
+      "to": "SLE",
+      "rate": "22.6000000",
+      "placeholder": true
+    },
+    {
+      "from": "SLE",
+      "to": "USD",
+      "rate": "0.0442478",
+      "placeholder": true
+    },
+    {
+      "from": "TGBP",
+      "to": "SLE",
+      "rate": "31.3919899",
+      "placeholder": true
+    },
+    {
+      "from": "SLE",
+      "to": "GBP",
+      "rate": "0.0318553",
+      "placeholder": true
+    },
+    {
+      "from": "USDC",
+      "to": "TZS",
+      "rate": "2770.0000000",
+      "placeholder": true
+    },
+    {
+      "from": "TZS",
+      "to": "USD",
+      "rate": "0.0003610",
+      "placeholder": true
+    },
+    {
+      "from": "TGBP",
+      "to": "TZS",
+      "rate": "3847.6022970",
+      "placeholder": true
+    },
+    {
+      "from": "TZS",
+      "to": "GBP",
+      "rate": "0.0002599",
+      "placeholder": true
+    },
+    {
+      "from": "USDC",
+      "to": "ZMW",
+      "rate": "22.6000000",
+      "placeholder": true
+    },
+    {
+      "from": "ZMW",
+      "to": "USD",
+      "rate": "0.0442478",
+      "placeholder": true
+    },
+    {
+      "from": "TGBP",
+      "to": "ZMW",
+      "rate": "31.3919899",
+      "placeholder": true
+    },
+    {
+      "from": "ZMW",
+      "to": "GBP",
+      "rate": "0.0318553",
+      "placeholder": true
+    },
+    {
+      "from": "TGBP",
+      "to": "COP",
+      "rate": "5417.2017900",
+      "placeholder": true
+    },
+    {
+      "from": "COP",
+      "to": "GBP",
+      "rate": "0.0001846",
       "placeholder": true
     }
   ]

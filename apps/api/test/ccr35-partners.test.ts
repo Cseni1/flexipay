@@ -21,14 +21,14 @@ const reply = (status: number, data: unknown) => ({
 
 const fakePartnerApi: FetchLike = async (url) => {
 	const path = new URL(url).pathname;
-	// CCR-50: Due channels (one BRL withdrawal channel is enough for health).
+	// CCR-50: Due channels (one MXN withdrawal channel is enough for health).
 	if (path === "/v1/channels")
 		return reply(200, [
 			{
-				rail: "brl_pix",
-				currencyCode: "BRL",
+				rail: "spei",
+				currencyCode: "MXN",
 				type: "withdrawal",
-				railSettings: { schemas: ["bank_br_pix"] },
+				railSettings: { schemas: ["bank_mexico"] },
 			},
 		]);
 	if (path.startsWith("/v1/instances/"))

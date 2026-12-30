@@ -18,6 +18,8 @@ const PayoutRequirementsQuery = z
   .object({
     country: CountryCode,
     currency: CurrencyCode,
+    /** CCR-55: a mobile wallet needs different fields from a bank account. */
+    type: z.enum(["bank_account", "ewallet"]).optional(),
   })
   .strict();
 
@@ -143,6 +145,7 @@ export const coreRoutes: RouteDef<any, any>[] = [
         const requirements = await provider.payoutRequirements(
           query.country,
           query.currency,
+          query.type,
         );
         if (!requirements) continue;
         return {

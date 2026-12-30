@@ -57,7 +57,8 @@ export function endpointDetailsSchemaFor(
 	}
 	if (type === "ewallet") {
 		return z
-			.object({ phoneNumber: detailString })
+			// CCR-55: bankCode is the wallet provider, a partner id or its name ("GCash").
+			.object({ phoneNumber: detailString, bankCode: detailString.optional() })
 			.strict() as unknown as z.ZodType<Record<string, string>>;
 	}
 	// crypto_wallet | crypto_custodial
