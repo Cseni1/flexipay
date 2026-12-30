@@ -6,6 +6,7 @@
   "description": "FlexiPay REST API (v1), orchestrator and sandbox controls",
   "scripts": {
     "db:generate": "prisma generate",
+    "sanctions:refresh": "node scripts/refresh-sanctions.ts",
     "db:migrate:deploy": "prisma migrate deploy",
     "db:migrate:dev": "node scripts/dev-db.ts migrate",
     "dev": "node scripts/dev-db.ts serve",

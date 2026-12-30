@@ -135,6 +135,14 @@ describe("CCR-49 Jupiter swap", { timeout: 60_000 }, () => {
 
 	beforeAll(async () => {
 		s = await startTestServer();
+		// Live money screens strictly: the sanctions lists must be loaded and fresh.
+		await s.db.sanctionsListState.createMany({
+			data: ["ofac_sdn", "uk_sanctions_list"].map((source) => ({
+				source,
+				fetchedAt: new Date(),
+				count: 1,
+			})),
+		});
 		const org = await s.newOrg("Swap sender");
 		key = org.key;
 		await s.db.organization.update({

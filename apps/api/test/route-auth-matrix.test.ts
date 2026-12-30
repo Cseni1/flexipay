@@ -285,6 +285,14 @@ const CROSS_ORG: Record<string, { path: () => string; body?: unknown }> = {
 		path: () => `/v1/payments/${owned.payment}/solana-swap/confirm`,
 		body: { walletAddress: "1".repeat(32), signature: SIG },
 	},
+	"POST /v1/ops/compliance/holds/{id}/release": {
+		path: () => `/v1/ops/compliance/holds/${owned.payment}/release`,
+		body: {},
+	},
+	"POST /v1/ops/compliance/holds/{id}/refuse": {
+		path: () => `/v1/ops/compliance/holds/${owned.payment}/refuse`,
+		body: {},
+	},
 	"GET /v1/batches/{id}": { path: () => `/v1/batches/${owned.batch}` },
 	"GET /v1/payment-requests/{id}": { path: () => `/v1/payment-requests/${owned.paymentRequest}` },
 	"POST /v1/api-keys/{id}/revoke": { path: () => `/v1/api-keys/${owned.apiKey}/revoke`, body: {} },
@@ -350,7 +358,8 @@ describe("another organization's resource → 404", () => {
 });
 
 describe("operator routes (/v1/ops/*)", () => {
-	const opsRoutes = ROUTES.filter((r) => r.path.startsWith("/v1/ops/"));
+	// Routes that act on one hold are covered above and in compliance-holds.test.ts.
+	const opsRoutes = ROUTES.filter((r) => r.path.startsWith("/v1/ops/") && !/\{\w+\}/.test(r.path));
 
 	it("exist", () => {
 		expect(opsRoutes.length).toBeGreaterThan(0);

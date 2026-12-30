@@ -968,6 +968,19 @@ generated from the route table.
 - Not listed in any corridor yet, so routing is unchanged.
 - Open: USDC bridge from Solana to Base, travel-rule declaration (MXN, BRL), per-recipient Ripio customer and KYC, persisting the order's funding details.
 
+## Compliance controls (27 Dec 2026): screening, limits, travel rule
+
+Promised to the tGBP partner before go-live (25 Jan 2027). Code: `apps/api/src/compliance/`.
+
+- **Screening:** OFAC SDN and UK Sanctions List crypto addresses, cached in Postgres, refreshed daily by the API (or `npm run sanctions:refresh`), optional Chainalysis. Runs on wallet link and before transfers. A hit is `422 sanctions_blocked`. With `FP_LIVE_MONEY=1` or `FP_SCREENING_STRICT=1`, a list missing or older than 7 days is `503 screening_unavailable`. New flows must call `assertWalletsAllowed()`.
+- **Incoming Solana transfers** are screened once seen on-chain: a sanctioned payer leaves the payment unsettled, with the funds frozen in the receiving wallet for manual handling (report to OFSI).
+- **Limits:** per payment, 24 h and 30 days per organisation (`FP_LIMIT_*_USD`), `422 limit_exceeded`.
+- **Alerts:** `ComplianceEvent` rows (also the audit log), Brevo email when `FP_COMPLIANCE_ALERT_EMAIL` is set.
+- **Domain:** `LegExecution.travelRule?: TravelRuleData` on payout legs. No current partner request has a field for it, so adapters do not send it yet. Stored in `TravelRuleRecord`.
+- **API:** `POST /v1/compliance/originator` (sender name and address), `GET /v1/ops/compliance` (operators only).
+- **Migration:** `20261227120000_compliance_controls` (additive). Apply it **before** deploying this code.
+- **Not covered:** Stellar passkey and anchor paths are not screened.
+
 ## CCR-54 (builder, 30 Dec 2026): Tazapay removed
 
 - The Tazapay adapter, `implementation: "tazapay"`, the `tazapay_sandbox` provider row, `POST /v1/webhooks/tazapay` and every `TAZAPAY_*` / `FP_TAZAPAY_LIVE_APPROVED` env name are gone. Earlier entries that mention Tazapay are history.
@@ -976,3 +989,12 @@ generated from the route table.
 - Where we pay no longer shows the static country list (`coverage.json` came from Tazapay metadata); it shows only what `GET /v1/corridors` returns.
 - Old rows that name `tazapay_sandbox` stay in the database. An unfinished leg on it is handled as an unregistered provider (CCR-14 retry or refund).
 - No migration.
+
+## Compliance controls: automatic holds (30 Dec 2026)
+
+- **Rules** (`apps/api/src/compliance/holds.ts`): structuring (3 payments of 90%+ of the per-payment limit within 72 h), a sender wallet first seen under 7 days ago sending USD 2,000 or more, and the recipient/payout country (FATF call for action: blocked; increased monitoring or outside the corridor list: held). Env names and defaults are in `.env.example`.
+- **A held payment** is created as usual but cannot move: `fund`, the Solana intent, the swap, BlindPay delegation/confirm, claim release and onward payout answer `409 payment_held` or stop. A blocked country is `422 country_blocked` and creates nothing.
+- **Limits of holding:** a sender wallet is only known at BlindPay delegation (nothing has moved) or once a Solana transfer is on-chain (a direct payment is held before the onward payout). Claim-link and till transfers go straight to the recipient and cannot be held after they happen.
+- **API (operators):** `GET /v1/ops/compliance` now lists `holds`; `POST /v1/ops/compliance/holds/{paymentId}/release` and `/refuse`. Refuse cancels an unfunded payment, refunds one FlexiPay's flow holds, or fails one where nothing moved. A released payment keeps its quoted amounts.
+- **Migration:** `20261230120000_compliance_holds` (additive; backfills known sender wallets). Apply it after `20261227120000_compliance_controls` and **before** deploying this code.
+- **Not covered:** passkey claim release relies on the payment never having been funded.
