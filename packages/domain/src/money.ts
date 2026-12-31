@@ -96,6 +96,14 @@ export const CURRENCY_DECIMALS: Readonly<Record<string, number>> = {
   UGX: 0,
   UYU: 2,
   VND: 0,
+  /** CCR-55: further Due payout currencies. */
+  BOB: 2,
+  DOP: 2,
+  SAR: 2,
+  SLE: 2,
+  TZS: 2,
+  XOF: 0,
+  ZMW: 2,
   USDC: 7,
   /** tGBP (Tokenised GBP, CCR-26): same convention as USDC, 7 domain decimals floored to the mint's. */
   TGBP: 7,

@@ -376,8 +376,11 @@ export const getPayoutRequirements = (
 	country: string,
 	currency: string,
 	signal?: AbortSignal,
+	type?: "bank_account" | "ewallet",
 ): Promise<PayoutRequirements> => {
 	const query = new URLSearchParams({ country, currency })
+	// CCR-55: a mobile wallet needs different fields from a bank account.
+	if (type) query.set("type", type)
 	return request(`/v1/payout-requirements?${query.toString()}`, {
 		schema: payoutRequirementsSchema,
 		signal,

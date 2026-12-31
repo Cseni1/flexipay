@@ -450,7 +450,7 @@ const CO: EndpointRef = {
 	currency: "COP",
 	details: {
 		accountNumber: "123456789",
-		bankCode: "co_bank_1",
+		bankCode: "fininst_co",
 		accountType: "Savings",
 		documentType: "CC",
 		documentId: "1234567890",
@@ -783,7 +783,7 @@ describe("DueAdapter execute", () => {
 			accountType: "individual",
 			firstName: "Ana Maria",
 			lastName: "Test",
-			financialInstitutionId: "co_bank_1",
+			financialInstitutionId: "fininst_co",
 			bankAccountType: "ch",
 			accountNumber: "123456789",
 			idType: "cc",
@@ -917,7 +917,7 @@ describe("DueAdapter execute", () => {
 				endpoint,
 			})
 		await expect(payout(undefined)).rejects.toThrow(
-			/needs the recipient's bank details/,
+			/needs the recipient's payout details/,
 		)
 		await expect(payout({ ...PIX, recipientName: undefined })).rejects.toThrow(
 			/recipient name/,
@@ -936,7 +936,7 @@ describe("DueAdapter execute", () => {
 				"PHP",
 			),
 		).rejects.toThrow(
-			/missing bankCode \(Due financialInstitutionId\), branchCode, beneficiaryAddress/,
+			/missing bankCode \(Due financialInstitutionId\), branchCode, address\.line1/,
 		)
 		await expect(
 			due.execute({
@@ -1127,12 +1127,8 @@ describe("DueAdapter status, reverse, health, requirements", () => {
 		// Channels and schemas are each read once.
 		expect(api.calls.filter((c) => c.path === "/v1/schemas")).toHaveLength(1)
 		expect(api.calls.filter((c) => c.path === "/v1/channels")).toHaveLength(1)
-		const gbp = adapter(
-			fakeApi(),
-			{},
-			{ ...ROW, currencies: [...ROW.currencies, "GBP"] },
-		)
-		expect(await gbp.payoutRequirements("GB", "GBP")).toBeNull()
+		// A bank-only currency has nothing to ask of a wallet.
+		expect(await due.payoutRequirements("CO", "COP", "ewallet")).toBeNull()
 	})
 })
 

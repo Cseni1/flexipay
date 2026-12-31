@@ -537,7 +537,11 @@ async function excludeForPayoutFields(
 	}
 	let requirements;
 	try {
-		requirements = await adapter.payoutRequirements(endpoint.country, endpoint.currency);
+		requirements = await adapter.payoutRequirements(
+			endpoint.country,
+			endpoint.currency,
+			endpoint.type,
+		);
 	} catch (e) {
 		const msg = e instanceof Error ? e.message : "payout requirements failed";
 		const reason = `Provider ${adapter.id} excluded: could not read payout requirements for ${endpoint.country} (${msg})`;

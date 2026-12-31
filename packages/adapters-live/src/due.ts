@@ -4,6 +4,7 @@ import {
 	money,
 	toMinor,
 	type EndpointRef,
+	type EndpointType,
 	type LegExecution,
 	type LegQuote,
 	type LegQuoteRequest,
@@ -13,6 +14,7 @@ import {
 	type ProviderCapabilities,
 	type ProviderErrorCode,
 	type ProviderLegState,
+	type RecipientAddress,
 } from "@flexipay/domain"
 import { jsonRequest, type FetchLike, type HttpResult } from "./http.ts"
 
@@ -24,7 +26,10 @@ import { jsonRequest, type FetchLike, type HttpResult } from "./http.ts"
 // - payout: creates/reuses a Due recipient for the endpoint, takes a receive-amount quote for the
 //   exact local amount and creates the transfer (POST /v1/transfers).
 // Source: USDC goes in on Due's Solana rail ("solana-local" in the sandbox, "solana" in
-// production); GBP and tGBP map to a GBP Faster Payments pay-in ("fp"). Funding the transfer (sending the USDC to Due's funding address, or paying
+// production), or on Base ("base-sepolia" / "base") when DueOptions.sourceNetwork says so;
+// GBP and tGBP map to a GBP Faster Payments pay-in ("fp").
+// Payout rail: by currency and by what the recipient has (bank account or mobile wallet), see
+// PAYOUT_RAILS. Currencies in LEGAL_HOLD are refused whatever the config says. Funding the transfer (sending the USDC to Due's funding address, or paying
 // the GBP deposit details) is outside this adapter: `fundingInstructions()` returns where to pay.
 // An unfunded transfer stays `awaiting_funds` (leg processing) and Due expires it after 2 hours.
 // The production base URL is refused unless FP_DUE_LIVE_APPROVED=1 (written approval only).
@@ -47,24 +52,67 @@ const TRANSFER_STATUS: Record<string, ProviderLegState["status"]> = {
 	action_required: "processing",
 	payment_submitted: "processing",
 	payment_processed: "succeeded",
+	expired: "failed",
 	failed: "failed",
 	canceled: "failed",
 	refund_submitted: "failed",
 	refund_processed: "failed",
 }
 
-/** Withdrawal rail per payout currency when Due offers more than one (bank rails, no SWIFT). */
-const PREFERRED_RAIL: Record<string, string> = {
-	BRL: "brl_pix",
-	MXN: "spei",
-	COP: "cop_local",
-	INR: "inr_upi",
-	NGN: "ngn_local",
-	PHP: "php_local",
-	GBP: "fp",
-	EUR: "sepa",
-	USD: "ach",
+/** Which kind of destination a Due withdrawal rail pays. */
+type DueDestination = "bank_account" | "ewallet"
+
+/**
+ * Due withdrawal rail per payout currency, checked against GET /v1/channels and a live sandbox
+ * quote on 30 Dec 2026. Only rails whose recipient schema FlexiPay can fill are listed
+ * (docs/COVERAGE.md lists the rails left off and why). BRL is mapped but not configured: Due
+ * answers err_endorsement_required until the account has the Brazil endorsement.
+ */
+const PAYOUT_RAILS: Readonly<
+	Record<string, Partial<Record<DueDestination, string>>>
+> = {
+	AED: { bank_account: "mena_local" },
+	AUD: { bank_account: "aud_local" },
+	BOB: { bank_account: "bob_local" },
+	BRL: { bank_account: "brl_pix" },
+	CAD: { bank_account: "cad_eft" },
+	CLP: { bank_account: "clp_local" },
+	COP: { bank_account: "cop_local" },
+	DKK: { bank_account: "dkk_local" },
+	DOP: { bank_account: "dop_local", ewallet: "dop_ewallet" },
+	EUR: { bank_account: "sepa" },
+	GBP: { bank_account: "fp" },
+	HKD: { bank_account: "hkd_fps" },
+	IDR: { bank_account: "idr_local", ewallet: "idr_ewallet" },
+	INR: { bank_account: "inr_upi" },
+	MXN: { bank_account: "spei" },
+	MYR: { bank_account: "myr_local" },
+	NGN: { bank_account: "ngn_local" },
+	NOK: { bank_account: "nok_local" },
+	PHP: { bank_account: "php_local", ewallet: "php_ewallet" },
+	SAR: { bank_account: "sar_local" },
+	SLE: { ewallet: "sle_local" },
+	THB: { bank_account: "thb_local" },
+	TZS: { ewallet: "tzs_local" },
+	UGX: { ewallet: "ugx_local" },
+	USD: { bank_account: "ach" },
+	VND: { bank_account: "vnd_local" },
+	XOF: { ewallet: "xof_local" },
+	ZMW: { ewallet: "zmw_local" },
 }
+
+/**
+ * Founder policy (30 Dec 2026): no corridors to Bangladesh, Pakistan, Nepal, Egypt or Morocco
+ * yet, because of legal restrictions on stablecoin payments. Due quotes some of them; FlexiPay
+ * keeps them off here and leaves them out of config/corridors.json until that changes.
+ */
+const LEGAL_HOLD: ReadonlySet<string> = new Set([
+	"BDT",
+	"PKR",
+	"NPR",
+	"EGP",
+	"MAD",
+])
 
 /** Due recipient schema field -> CCR-17/CCR-34 endpoint detail key. */
 const DETAIL_KEYS: Record<string, string> = {
@@ -76,32 +124,114 @@ const DETAIL_KEYS: Record<string, string> = {
 	bankName: "bankName",
 	sortCode: "bankCode",
 	routingNumber: "bankCode",
+	bsbCode: "bankCode",
 	financialInstitutionId: "bankCode",
 	branchNumber: "branchCode",
+	routingCode: "branchCode",
 	nin: "documentId",
 	idNumber: "documentId",
+	taxId: "documentId",
 	idType: "documentType",
 	bankAccountType: "accountType",
+	phoneNumber: "phoneNumber",
 	email: "email",
 }
 
 /** Due fields FlexiPay fills from the recipient itself (name and kind), never asked for. */
 const NAME_FIELDS = new Set(["name", "beneficiaryName", "accountName"])
 
-/** Due address sub-field -> CCR-43 local field. */
-const ADDRESS_FIELDS: Record<string, string> = {
-	street_line_1: "address.line1",
-	street_line_2: "address.line2",
-	city: "address.city",
-	postal_code: "address.postal_code",
-	state: "address.state",
-	country: "address.country",
+/** Due address sub-field -> CCR-43 local field and recipient address property. */
+const ADDRESS_FIELDS: Record<
+	string,
+	{ local: string; property: keyof RecipientAddress }
+> = {
+	street_line_1: { local: "address.line1", property: "line1" },
+	street_line_2: { local: "address.line2", property: "line2" },
+	city: { local: "address.city", property: "city" },
+	postal_code: { local: "address.postal_code", property: "postalCode" },
+	state: { local: "address.state", property: "state" },
+	country: { local: "address.country", property: "country" },
+}
+
+/** ISO 3166-1 alpha-2 -> alpha-3 for the countries Due pays; Due addresses take alpha-3. */
+const ALPHA3: Record<string, string> = Object.fromEntries(
+	(
+		"AE:ARE AT:AUT AU:AUS BE:BEL BF:BFA BG:BGR BJ:BEN BO:BOL BR:BRA CA:CAN CI:CIV CL:CHL " +
+		"CO:COL CY:CYP DE:DEU DK:DNK DO:DOM EE:EST ES:ESP FI:FIN FR:FRA GB:GBR GR:GRC HK:HKG " +
+		"HR:HRV ID:IDN IE:IRL IN:IND IT:ITA LT:LTU LU:LUX LV:LVA MT:MLT MX:MEX MY:MYS NG:NGA " +
+		"NL:NLD NO:NOR PH:PHL PT:PRT SA:SAU SI:SVN SK:SVK SL:SLE SN:SEN TH:THA TZ:TZA UG:UGA " +
+		"US:USA VN:VNM ZM:ZMB"
+	)
+		.split(" ")
+		.map((pair) => pair.split(":") as [string, string]),
+)
+
+/**
+ * A recipient address value in the format Due checks (30 Dec 2026 sandbox): alpha-3 country and
+ * ISO 3166-2 state ("US-CA"). "CA" is completed from the country; a spelled-out state name
+ * cannot be converted and returns undefined.
+ */
+function addressValue(
+	key: string,
+	value: string,
+	country: string,
+): string | undefined {
+	if (key === "country")
+		return value.length === 3
+			? value.toUpperCase()
+			: ALPHA3[value.toUpperCase()]
+	if (key !== "state") return value
+	const code = value.trim().toUpperCase()
+	if (/^[A-Z]{2}-[A-Z0-9]{1,3}$/.test(code)) return code
+	return /^[A-Z0-9]{1,3}$/.test(code) ? `${country}-${code}` : undefined
 }
 
 /** Colombian account types: FlexiPay's checking/savings words -> Due codes. */
 const CO_ACCOUNT_TYPES: Record<string, string> = {
 	checking: "cc",
 	savings: "ch",
+}
+
+/** The spelling Due's enum uses ("checking" -> "CHECKING", "NATIONAL_ID" -> "national_id"). */
+function enumValue(value: string, oneOf: string[] | undefined): string {
+	const wanted = value.toLowerCase()
+	return oneOf?.find((v) => v.toLowerCase() === wanted) ?? value
+}
+
+const NAME_SUFFIXES = new Set(["bank", "wallet", "limited", "ltd", "plc", "berhad"])
+
+/**
+ * Names an institution answers to: "PayMaya/ Maya Wallet" -> paymaya, maya. The value can come
+ * from a caller, so it is cut to 200 characters and split without backtracking patterns.
+ */
+function institutionAliases(name: string): string[] {
+	const outside: string[] = []
+	const inside: string[] = []
+	const pieces = name.slice(0, 200).split(")")
+	pieces.forEach((piece, i) => {
+		const open = i < pieces.length - 1 ? piece.indexOf("(") : -1
+		outside.push(open < 0 ? piece : piece.slice(0, open))
+		if (open >= 0) inside.push(piece.slice(open + 1))
+	})
+	return [...outside.join(" ").split("/"), ...inside]
+		.map((part) => {
+			const words = part
+				.toLowerCase()
+				.split(/[^\p{L}\p{N}]+/u)
+				.filter((w) => w.length > 0)
+			while (words.length > 1 && NAME_SUFFIXES.has(words[words.length - 1]!))
+				words.pop()
+			return words.join("")
+		})
+		.filter((alias) => alias.length > 0)
+}
+
+/** Every key of `want` is on `got` with the same value (address objects included). */
+function sameDetails(got: unknown, want: unknown): boolean {
+	const w = objectOf(want)
+	if (!w) return got === want
+	const g = objectOf(got)
+	return !!g && Object.entries(w).every(([k, v]) => sameDetails(g[k], v))
 }
 
 interface DueSource {
@@ -133,8 +263,14 @@ export interface DueOptions {
 	liveApproved: boolean
 	/** Due wallet id or address registered as the USDC sender; Due matches funding to it. */
 	senderWallet?: string
-	/** Due source rail for USDC; defaults to "solana-local" (sandbox) or "solana" (production). */
+	/** Chain the USDC is sent from; "solana" unless set. */
+	sourceNetwork?: "solana" | "base"
+	/** Due source rail for Solana USDC; "solana-local" (sandbox) or "solana" (production). */
 	solanaRail?: string
+	/** Due source rail for Base USDC; "base-sepolia" (sandbox) or "base" (production). */
+	baseRail?: string
+	/** Sender address registered for Base USDC (Due matches the deposit to it). */
+	baseSenderWallet?: string
 	/** Purpose code used when a channel requires one and offers it; defaults to OTHER. */
 	purposeCode?: string
 	baseUrl?: string
@@ -239,7 +375,12 @@ export class DueAdapter implements ProviderAdapter {
 	private readonly fetchImpl: FetchLike
 	private readonly now: () => number
 	private readonly baseUrl: string
-	private readonly solanaRail: string
+	private readonly usdcRail: string
+	private readonly usdcSender: string | undefined
+	private readonly institutionsCache = new Map<
+		string,
+		{ id: string; name: string }[]
+	>()
 	private readonly issued = new Map<string, string>()
 	/** endpointId -> Due recipient id, so a second leg does not create another. */
 	private readonly recipients = new Map<string, string>()
@@ -256,9 +397,12 @@ export class DueAdapter implements ProviderAdapter {
 		this.fetchImpl = opts.fetch ?? (globalThis.fetch as FetchLike)
 		this.now = opts.now ?? (() => Date.now())
 		this.baseUrl = (opts.baseUrl ?? DUE_SANDBOX_BASE_URL).replace(/\/$/, "")
-		this.solanaRail =
-			opts.solanaRail ??
-			(this.baseUrl === DUE_PRODUCTION_BASE_URL ? "solana" : "solana-local")
+		const production = this.baseUrl === DUE_PRODUCTION_BASE_URL
+		const onBase = opts.sourceNetwork === "base"
+		this.usdcRail = onBase
+			? (opts.baseRail ?? (production ? "base" : "base-sepolia"))
+			: (opts.solanaRail ?? (production ? "solana" : "solana-local"))
+		this.usdcSender = onBase ? opts.baseSenderWallet : opts.senderWallet
 	}
 
 	capabilities(): ProviderCapabilities {
@@ -303,7 +447,7 @@ export class DueAdapter implements ProviderAdapter {
 	private async quoteConvert(req: LegQuoteRequest): Promise<LegQuote> {
 		const source = this.sourceFor(req.amountIn.currency)
 		this.assertPayoutCurrency(req.outCurrency)
-		const channel = await this.channelFor(req.outCurrency)
+		const channel = await this.channelFor(req.outCurrency, req.endpoint?.type)
 		const inDecimals = decimalsOf(req.amountIn.currency)
 		const inMinor = toMinor(req.amountIn)
 		// Due takes USDC with 6 decimals (the Solana mint) and fiat with 2.
@@ -404,7 +548,10 @@ export class DueAdapter implements ProviderAdapter {
 		const known = this.issued.get(key)
 		if (known) return { externalRef: known }
 
-		const channel = await this.channelFor(leg.amountIn.currency)
+		const channel = await this.channelFor(
+			leg.amountIn.currency,
+			leg.endpoint?.type,
+		)
 		const recipient = await this.recipientFor(leg.endpoint, channel)
 		const source =
 			this.sourceByPayment.get(leg.paymentId) ?? this.sourceFor("USDC")
@@ -433,8 +580,8 @@ export class DueAdapter implements ProviderAdapter {
 			await this.call("POST", "/v1/transfers", {
 				quote: quote.token,
 				recipient: recipient.id,
-				...(source.currency === "USDC" && this.opts.senderWallet
-					? { sender: this.opts.senderWallet }
+				...(source.currency === "USDC" && this.usdcSender
+					? { sender: this.usdcSender }
 					: {}),
 				...(memo ? { memo } : {}),
 				...(purpose ? { purposeCode: purpose } : {}),
@@ -498,7 +645,7 @@ export class DueAdapter implements ProviderAdapter {
 		if (!endpoint) {
 			throw new ProviderError(
 				"unsupported",
-				"Due payout needs the recipient's bank details",
+				"Due payout needs the recipient's payout details",
 			)
 		}
 		const known =
@@ -533,7 +680,7 @@ export class DueAdapter implements ProviderAdapter {
 		const name = endpoint.details?.accountHolderName ?? endpoint.recipientName
 		const split = splitName(endpoint.recipientName)
 		const detail = (key: string) => endpoint.details?.[key]
-		const details: Record<string, string> = { schema }
+		const details: Record<string, unknown> = { schema }
 		const missing: string[] = []
 		for (const field of fields) {
 			if (!conditionHolds(field.excludedUnless, accountType)) continue
@@ -541,6 +688,11 @@ export class DueAdapter implements ProviderAdapter {
 				field.required ||
 				(field.requiredIf !== undefined &&
 					conditionHolds(field.requiredIf, accountType))
+			if (field.fields && field.fields.length > 0) {
+				const address = this.addressFor(endpoint, field.fields, missing)
+				if (address) details[field.key] = address
+				continue
+			}
 			let value: string | undefined
 			if (field.key === "accountType") value = accountType
 			else if (field.key === "firstName")
@@ -548,19 +700,30 @@ export class DueAdapter implements ProviderAdapter {
 			else if (field.key === "lastName")
 				value = detail("lastName") ?? split.last
 			else if (field.key === "companyName") value = endpoint.recipientName
+			else if (field.key === "currency") value = endpoint.currency
+			else if (field.key === "beneficiaryCity")
+				value = endpoint.recipientAddress?.city
 			else if (NAME_FIELDS.has(field.key)) value = name
 			else if (DETAIL_KEYS[field.key]) {
 				value = detail(DETAIL_KEYS[field.key]!)
-				if (value && field.key === "bankAccountType")
-					value = CO_ACCOUNT_TYPES[value.toLowerCase()] ?? value
-				if (value && field.key === "idType") value = value.toLowerCase()
+				if (value && field.key === "bankAccountType") {
+					if (schema === "bank_colombia")
+						value = CO_ACCOUNT_TYPES[value.toLowerCase()] ?? value
+					value = enumValue(value, field.oneOf)
+				}
+				if (value && field.key === "idType")
+					value = enumValue(value, field.oneOf)
+				if (value && field.key === "financialInstitutionId")
+					value = await this.institutionId(value, endpoint.country, schema)
 			}
 			if (value) details[field.key] = value
 			else if (required)
 				missing.push(
-					DETAIL_KEYS[field.key]
-						? `${DETAIL_KEYS[field.key]} (Due ${field.key})`
-						: field.key,
+					field.key === "beneficiaryCity"
+						? "address.city"
+						: DETAIL_KEYS[field.key]
+							? `${DETAIL_KEYS[field.key]} (Due ${field.key})`
+							: field.key,
 				)
 		}
 		if (missing.length > 0) {
@@ -586,9 +749,82 @@ export class DueAdapter implements ProviderAdapter {
 		return data.id
 	}
 
+	/** Due address object from the recipient's postal address (CCR-43). */
+	private addressFor(
+		endpoint: EndpointRef,
+		fields: SchemaField[],
+		missing: string[],
+	): Record<string, string> | null {
+		const address: Record<string, string> = {}
+		for (const sub of fields) {
+			const known = ADDRESS_FIELDS[sub.key]
+			const raw = known && endpoint.recipientAddress?.[known.property]
+			const value =
+				raw &&
+				addressValue(
+					sub.key,
+					raw,
+					endpoint.recipientAddress?.country || endpoint.country,
+				)
+			if (value) address[sub.key] = value
+			else if (sub.required)
+				missing.push(
+					raw && sub.key === "state"
+						? "address.state (an ISO 3166-2 code such as US-CA)"
+						: (known?.local ?? `beneficiaryAddress.${sub.key}`),
+				)
+		}
+		return Object.keys(address).length > 0 ? address : null
+	}
+
+	/**
+	 * The bank or wallet provider Due pays through. `bankCode` holds Due's own id
+	 * ("fininst_…") or the institution's name ("GCash", "BDO"), which is looked up in Due's
+	 * list for the country and schema. Anything but exactly one match is refused.
+	 */
+	private async institutionId(
+		value: string,
+		country: string,
+		schema: string,
+	): Promise<string> {
+		if (value.startsWith("fininst_")) return value
+		const key = `${country}:${schema}`
+		let list = this.institutionsCache.get(key)
+		if (!list) {
+			const query = new URLSearchParams({ country, schema })
+			const res = await this.call(
+				"GET",
+				`/v1/financial_institutions?${query.toString()}`,
+			)
+			if (!Array.isArray(res.json)) {
+				this.ok(res, "financial institutions")
+				throw new Error("Due returned no institution list")
+			}
+			list = res.json.flatMap((item) => {
+				const i = objectOf(item)
+				return i && typeof i.id === "string" && typeof i.name === "string"
+					? [{ id: i.id, name: i.name }]
+					: []
+			})
+			this.institutionsCache.set(key, list)
+		}
+		const [wanted] = institutionAliases(value)
+		const matches = list.filter(
+			(i) => wanted && institutionAliases(i.name).includes(wanted),
+		)
+		if (matches.length !== 1) {
+			// The value is recipient data, so it is not repeated in the message.
+			throw new ProviderError(
+				"unsupported",
+				`Due: bankCode matches ${matches.length} institutions for ${country} (${schema}); send Due's fininst_ id`,
+			)
+		}
+		return matches[0]!.id
+	}
+
 	/** First page of GET /v1/recipients: the active one whose details match exactly. */
 	private async findRecipient(
-		details: Record<string, string>,
+		details: Record<string, unknown>,
 	): Promise<string | null> {
 		const res = await this.call("GET", "/v1/recipients")
 		const items = objectOf(res.json)?.items
@@ -598,7 +834,7 @@ export class DueAdapter implements ProviderAdapter {
 			const got = objectOf(r?.details)
 			if (!r || typeof r.id !== "string" || !got || r.isActive === false)
 				continue
-			if (Object.entries(details).every(([k, v]) => got[k] === v)) return r.id
+			if (sameDetails(got, details)) return r.id
 		}
 		return null
 	}
@@ -611,10 +847,14 @@ export class DueAdapter implements ProviderAdapter {
 	async payoutRequirements(
 		_country: string,
 		currency: string,
+		type?: EndpointType,
 	): Promise<PayoutFieldRequirements | null> {
 		this.assertEnvironment()
 		if (!this.payoutCurrencies().includes(currency)) return null
-		const channel = await this.channelFor(currency)
+		if (type === "ewallet" && !PAYOUT_RAILS[currency]?.ewallet) return null
+		if (type === "bank_account" && !PAYOUT_RAILS[currency]?.bank_account)
+			return null
+		const channel = await this.channelFor(currency, type)
 		const fields = (await this.schemaFields())?.get(channel.schemas[0]!)
 		if (!fields) return null
 		const detailKeys: string[] = []
@@ -627,6 +867,7 @@ export class DueAdapter implements ProviderAdapter {
 			if (
 				field.key === "accountType" ||
 				field.key === "companyName" ||
+				field.key === "currency" ||
 				field.key === "firstName" ||
 				field.key === "lastName" ||
 				NAME_FIELDS.has(field.key)
@@ -636,9 +877,13 @@ export class DueAdapter implements ProviderAdapter {
 				for (const sub of field.fields) {
 					if (sub.required)
 						localFields.push(
-							ADDRESS_FIELDS[sub.key] ?? `${field.key}.${sub.key}`,
+							ADDRESS_FIELDS[sub.key]?.local ?? `${field.key}.${sub.key}`,
 						)
 				}
+				continue
+			}
+			if (field.key === "beneficiaryCity") {
+				localFields.push("address.city")
 				continue
 			}
 			detailKeys.push(DETAIL_KEYS[field.key] ?? field.key)
@@ -755,19 +1000,29 @@ export class DueAdapter implements ProviderAdapter {
 		return list
 	}
 
-	private async channelFor(currency: string): Promise<DueChannel> {
-		const list = (await this.channels()).filter((c) => c.currency === currency)
-		const preferred = PREFERRED_RAIL[currency]
-		const channel =
-			list.find((c) => c.rail === preferred) ??
-			list.find(
-				(c) => c.schemas[0]!.startsWith("bank_") && c.rail !== "swift",
-			) ??
-			list.find((c) => c.schemas[0]!.startsWith("bank_"))
+	/**
+	 * The withdrawal channel for this currency and destination. Without a destination type
+	 * (a quote that has none) the bank rail is used, else the wallet rail.
+	 */
+	private async channelFor(
+		currency: string,
+		type?: EndpointType,
+	): Promise<DueChannel> {
+		this.assertPayoutCurrency(currency)
+		const rails = PAYOUT_RAILS[currency]
+		const rail =
+			type === "ewallet"
+				? rails?.ewallet
+				: type === "bank_account"
+					? rails?.bank_account
+					: (rails?.bank_account ?? rails?.ewallet)
+		const channel = (await this.channels()).find(
+			(c) => c.currency === currency && c.rail === rail,
+		)
 		if (!channel) {
 			throw new ProviderError(
 				"unsupported",
-				`Due has no bank withdrawal channel for ${currency}`,
+				`Due has no ${type === "ewallet" ? "mobile wallet" : "bank"} withdrawal channel for ${currency}`,
 			)
 		}
 		return channel
@@ -814,7 +1069,7 @@ export class DueAdapter implements ProviderAdapter {
 				`Due does not convert from ${currency}`,
 			)
 		}
-		if (currency === "USDC") return { rail: this.solanaRail, currency: "USDC" }
+		if (currency === "USDC") return { rail: this.usdcRail, currency: "USDC" }
 		if (currency === "GBP" || currency === "TGBP")
 			return { rail: "fp", currency: "GBP" }
 		throw new ProviderError(
@@ -823,10 +1078,10 @@ export class DueAdapter implements ProviderAdapter {
 		)
 	}
 
-	/** Row currencies Due pays out: every fiat currency on the row (not the inputs). */
+	/** Row currencies Due pays out: everything with a rail that is not on legal hold. */
 	private payoutCurrencies(): string[] {
 		return this.row.currencies.filter(
-			(c) => c !== "USDC" && c !== "TGBP" && c !== "GBP",
+			(c) => c in PAYOUT_RAILS && !LEGAL_HOLD.has(c),
 		)
 	}
 

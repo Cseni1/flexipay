@@ -874,6 +874,18 @@
               "type": "string",
               "pattern": "^[A-Z][A-Z0-9]{2,11}$"
             }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "bank_account",
+                "ewallet"
+              ]
+            }
           }
         ],
         "responses": {

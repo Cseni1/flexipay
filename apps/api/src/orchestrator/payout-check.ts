@@ -42,7 +42,11 @@ export async function missingPayoutFieldsForPayment(
 	if (endpoint.type !== "bank_account" && endpoint.type !== "ewallet") return null;
 	let requirements;
 	try {
-		requirements = await adapter.payoutRequirements(endpoint.country, endpoint.currency);
+		requirements = await adapter.payoutRequirements(
+			endpoint.country,
+			endpoint.currency,
+			endpoint.type,
+		);
 	} catch {
 		return null;
 	}

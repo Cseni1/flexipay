@@ -59,6 +59,7 @@ export default function ClaimPage() {
 	const [reloadKey, setReloadKey] = useState(0)
 	const [selectedType, setSelectedType] = useState<DestinationType | "">("")
 	const [detail, setDetail] = useState("")
+	const [walletProvider, setWalletProvider] = useState("")
 	// Default Stellar so existing claim flows keep the Stellar address field;
 	// Solana is an explicit opt-in on the claim form.
 	const [cryptoNetwork, setCryptoNetwork] = useState<"stellar" | "solana">(
@@ -208,6 +209,7 @@ export default function ClaimPage() {
 
 		const endpoint = buildClaimEndpoint({
 			type: selectedType,
+			walletProvider: walletProvider.trim() || undefined,
 			detail: detail.trim(),
 			currency: claim.amount.currency,
 			country: claim.corridor.to.country,
@@ -541,6 +543,20 @@ export default function ClaimPage() {
 											: "Only these details are shared to pay you."
 									}
 								/>
+								{selectedType === "ewallet" ? (
+									<TextField
+										id="claim-wallet-provider"
+										label="Wallet provider (for example GCash)"
+										autoComplete="off"
+										value={walletProvider}
+										disabled={accepting || expired}
+										onChange={(event) => {
+											setWalletProvider(event.target.value)
+											setAcceptError(null)
+											idempotencyKey.current = null
+										}}
+									/>
+								) : null}
 								{selectedType === "crypto_wallet" &&
 								cryptoNetwork === "solana" &&
 								!solanaConnected ? (

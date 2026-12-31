@@ -309,6 +309,8 @@ export default function SendPayment() {
 	const [bankDetails, setBankDetails] =
 		useState<BankDetailsForm>(EMPTY_BANK_DETAILS)
 	const [address, setAddress] = useState<AddressForm>(EMPTY_ADDRESS)
+	const [walletPhone, setWalletPhone] = useState("")
+	const [walletProvider, setWalletProvider] = useState("")
 	const [payoutRequirements, setPayoutRequirements] =
 		useState<PayoutRequirements | null>(null)
 	const [bankEndpointChoice, setBankEndpointChoice] =
@@ -455,6 +457,9 @@ export default function SendPayment() {
 	// A claim link lets the recipient choose their bank later, so no bank details are asked for.
 	const showBankDetails =
 		form.destinationType === "bank_account" && delivery === "direct"
+	// CCR-55: a partner that pays mobile wallets needs the number and the provider.
+	const showWalletDetails =
+		form.destinationType === "ewallet" && delivery === "direct"
 
 	const matchingBankEndpoints = useMemo(() => {
 		if (form.destinationType !== "bank_account") return []
@@ -635,12 +640,21 @@ export default function SendPayment() {
 	const addressRequired = payoutRequirements?.addressRequired === true
 
 	useEffect(() => {
-		if (!showBankDetails || !form.country || !destination?.currency) {
+		if (
+			!(showBankDetails || showWalletDetails) ||
+			!form.country ||
+			!destination?.currency
+		) {
 			setPayoutRequirements(null)
 			return
 		}
 		const controller = new AbortController()
-		getPayoutRequirements(form.country, destination.currency, controller.signal)
+		getPayoutRequirements(
+			form.country,
+			destination.currency,
+			controller.signal,
+			showWalletDetails ? "ewallet" : undefined,
+		)
 			.then((requirements) => {
 				if (!controller.signal.aborted) setPayoutRequirements(requirements)
 			})
@@ -648,7 +662,7 @@ export default function SendPayment() {
 				if (!controller.signal.aborted) setPayoutRequirements(null)
 			})
 		return () => controller.abort()
-	}, [showBankDetails, form.country, destination?.currency])
+	}, [showBankDetails, showWalletDetails, form.country, destination?.currency])
 
 	const usingSavedRecipient = Boolean(form.existingRecipientId)
 	const showBankPicker = showBankDetails && usingSavedRecipient
@@ -657,6 +671,11 @@ export default function SendPayment() {
 		(!usingSavedRecipient ||
 			bankEndpointChoice === NEW_BANK_ENDPOINT ||
 			matchingBankEndpoints.length === 0)
+
+	const walletDetails = (): Record<string, string> => ({
+		...(walletPhone.trim() ? { phoneNumber: walletPhone.trim() } : {}),
+		...(walletProvider.trim() ? { bankCode: walletProvider.trim() } : {}),
+	})
 
 	const handleQuote = async (event: FormEvent<HTMLFormElement>) => {
 		event.preventDefault()
@@ -706,6 +725,16 @@ export default function SendPayment() {
 			return
 		}
 
+		const required = payoutRequirements?.detailKeys ?? []
+		if (
+			showWalletDetails &&
+			((required.includes("phoneNumber") && !walletPhone.trim()) ||
+				(required.includes("bankCode") && !walletProvider.trim()))
+		) {
+			setFormError("Enter the wallet's phone number and provider.")
+			return
+		}
+
 		quoteLock.current = true
 		quoteAbort.current?.abort()
 		const controller = new AbortController()
@@ -716,9 +745,11 @@ export default function SendPayment() {
 		setFormError(null)
 		setCreateError(null)
 
-		const filledDetails = showBankDetails
+		const filledDetails: Record<string, string> | undefined = showBankDetails
 			? bankDetailsPayload(bankDetails)
-			: undefined
+			: showWalletDetails
+				? walletDetails()
+				: undefined
 		if (filledDetails && !filledDetails.accountNumber) {
 			delete filledDetails.accountNumber
 		}
@@ -849,6 +880,23 @@ export default function SendPayment() {
 					)
 					endpointId = createdEndpoint.id
 				}
+			}
+
+			if (showWalletDetails && destination && walletPhone.trim()) {
+				const createdWallet = await createEndpoint(
+					{
+						recipientId,
+						type: "ewallet",
+						country: form.country,
+						currency: destination.currency,
+						network: null,
+						details: walletDetails(),
+						simulated: true,
+					},
+					`endpoint-${quote.id}`,
+					controller.signal,
+				)
+				endpointId = createdWallet.id
 			}
 
 			const payment = await createPayment(
@@ -1065,6 +1113,26 @@ export default function SendPayment() {
 											})
 										}
 									/>
+									{showWalletDetails ? (
+										<div className="form-grid" data-testid="wallet-details">
+											<TextField
+												id="wallet-phone"
+												label="Wallet phone number"
+												value={walletPhone}
+												autoComplete="off"
+												onChange={(event) => setWalletPhone(event.target.value)}
+											/>
+											<TextField
+												id="wallet-provider"
+												label="Wallet provider (for example GCash)"
+												value={walletProvider}
+												autoComplete="off"
+												onChange={(event) =>
+													setWalletProvider(event.target.value)
+												}
+											/>
+										</div>
+									) : null}
 									{showBankDetails ? (
 										<>
 											{showBankPicker ? (

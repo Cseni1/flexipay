@@ -192,10 +192,12 @@ export interface ProviderAdapter {
   /**
    * CCR-43: required payout fields for a country, cached by the adapter.
    * Routing excludes the provider when the quote endpoint is missing any of them.
+   * `type` picks between a bank and a mobile-wallet rail (CCR-55).
    */
   payoutRequirements?(
     country: string,
     currency: string,
+    type?: EndpointType,
   ): Promise<PayoutFieldRequirements | null>;
 }
 

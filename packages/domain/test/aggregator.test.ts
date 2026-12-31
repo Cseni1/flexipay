@@ -375,7 +375,7 @@ describe("aggregator: off-ramp partner on the convert + payout pair", () => {
 
 	it("CCR-50: compares BlindPay and Due on one corridor and keeps the best", async () => {
 		const corridor = baseConfig.corridors.find(
-			(c) => c.from.country === "US" && c.to.country === "BR",
+			(c) => c.from.country === "US" && c.to.country === "MX",
 		)!;
 		for (const id of ["blindpay_sandbox", "due_sandbox"]) {
 			expect(corridor.legsAvailable.convert).toContain(id);
@@ -414,7 +414,11 @@ describe("aggregator: off-ramp partner on the convert + payout pair", () => {
 			["due_sandbox", partner("due_sandbox", "6.2000000")],
 		]);
 		const deps = depsFor(baseConfig);
-		const result = await buildQuote(brBankReq, {
+		const mxBankReq = {
+			...brBankReq,
+			destination: { ...brBankReq.destination, country: "MX", currency: "MXN" },
+		};
+		const result = await buildQuote(mxBankReq, {
 			...deps,
 			getProvider: (id: string) => partners.get(id) ?? deps.getProvider(id),
 		});
@@ -428,7 +432,7 @@ describe("aggregator: off-ramp partner on the convert + payout pair", () => {
 		// The other partner and the plain route come back as alternatives.
 		const altPayouts = q.alternatives.map((a) => a.route.find((l) => l.kind === "payout")!.providerId);
 		expect(altPayouts).toEqual(
-			expect.arrayContaining(["blindpay_sandbox", "sim_bank_br_pix"]),
+			expect.arrayContaining(["blindpay_sandbox"]),
 		);
 	});
 });

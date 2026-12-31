@@ -41,9 +41,15 @@ describe("API skeleton", () => {
     const fromGbp = corridors.filter(
       (c: any) => c.from.country === "GB" && c.legsAvailable.payout.join() === "due_sandbox",
     );
-    expect(fromGbp.map((c: any) => c.to.country).sort()).toEqual(["BR", "IN", "MX", "NG"]);
+    // CCR-55: Due's working rails; no BR without the endorsement, none of the legally held countries.
+    const due = fromGbp.map((c: any) => c.to.country);
+    expect(due).toEqual(expect.arrayContaining(["AE", "DE", "IN", "MX", "NG", "TZ", "US"]));
+    expect(due).not.toContain("BR");
     const fromUsd = corridors.filter((c: any) => c.from.country === "US").map((c: any) => c.to.country);
-    expect(fromUsd.sort()).toEqual(["AR", "BR", "CO", "IN", "MX", "NG", "PH", "US", "ZA"]);
+    expect(fromUsd).toEqual(expect.arrayContaining(["AR", "BR", "CO", "DE", "NG", "PH", "US", "ZA"]));
+    for (const held of ["BD", "PK", "NP", "EG", "MA"]) {
+      expect(corridors.map((c: any) => c.to.country)).not.toContain(held);
+    }
     expect(ids).not.toContain("GB-KE");
     expect(new Set(ids).size).toBe(ids.length);
     const za = corridors.find((c: any) => c.to.country === "ZA");

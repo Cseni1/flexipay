@@ -387,9 +387,9 @@ describe("country rule", () => {
 
 		const monitored = await pay(key, "5000", "VN");
 		assert.deepEqual((await holdOf(monitored.body.id))?.reasons, ["country_high_risk:VN"]);
-		const unsupported = await pay(key, "5000", "DE");
+		const unsupported = await pay(key, "5000", "JP");
 		assert.deepEqual((await holdOf(unsupported.body.id))?.reasons, [
-			"country_unsupported:DE",
+			"country_unsupported:JP",
 		]);
 		assert.equal((await fund(key, unsupported.body.id)).body.code, "payment_held");
 		const supported = await pay(key, "5000", "PH");

@@ -1369,10 +1369,24 @@ describe("CCR-45: sender-wallet BlindPay quotes (no custody)", () => {
 	})
 
 	it("refuses pounds: the sender's wallet pays USDC", async () => {
-		const result = await buildQuote(
-			req({}, "GBP", "GB"),
-			withBlindpay(blindpay()),
-		)
+		// No partner serves GB -> BR since CCR-55, so the US corridor stands in, sent from pounds.
+		const base = withBlindpay(blindpay())
+		const us = base.config.corridors.find(
+			(c) => c.from.country === "US" && c.to.country === "BR",
+		)!
+		const limits = structuredClone(us.limits)
+		for (const limit of Object.values(limits)) {
+			limit.min.currency = "GBP"
+			limit.max.currency = "GBP"
+		}
+		const gbBr = { ...us, from: { country: "GB", currency: "GBP" }, limits }
+		const result = await buildQuote(req({}, "GBP", "GB"), {
+			...base,
+			config: {
+				...base.config,
+				corridors: [...base.config.corridors, gbBr],
+			},
+		})
 		expect(result.ok).toBe(false)
 		if (result.ok) return
 		expect(result.reasons.join(" ")).toMatch(/USD or USDC/)
